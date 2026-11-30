@@ -14,8 +14,8 @@ export const EXPORT_FORMAT_OPTIONS: { value: ExportFormat; label: string; descri
 ];
 
 export const PNG_RENDERER_OPTIONS: { value: PngRenderer; label: string; description: string }[] = [
-  { value: 'browser', label: 'Browser', description: '前端渲染（snapdom/html2canvas），无需后端 render-api' },
-  { value: 'render-api', label: 'Render API', description: '后端 Playwright 渲染，失败时自动回退前端' },
+  { value: 'browser', label: '浏览器前端', description: '前端渲染（snapdom/html2canvas），无需后端 render-api' },
+  { value: 'render-api', label: '后端渲染接口', description: '后端 Playwright 渲染，失败时自动回退前端' },
 ];
 
 export interface LlmGlobalSettings {

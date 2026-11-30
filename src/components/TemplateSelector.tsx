@@ -188,7 +188,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                   variant="subtitle2"
                   sx={{ fontWeight: 500, color: md3Colors.surface.onSurface }}
                 >
-                  Themes
+                  主题
                 </Typography>
               </Box>
             </Box>
@@ -196,7 +196,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
             {/* Tabs */}
             <Box sx={{ px: 2, pb: 1.5, display: 'flex', gap: 1 }}>
               <Chip
-                label={`All (${templateCount})`}
+                label={`全部（${templateCount}）`}
                 size="small"
                 icon={<Apps sx={{ fontSize: 14 }} />}
                 onClick={() => setShowFavorites(false)}
@@ -205,7 +205,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                 sx={{ cursor: 'pointer' }}
               />
               <Chip
-                label={`Favorites (${favorites.size})`}
+                label={`收藏（${favorites.size}）`}
                 size="small"
                 icon={<Star sx={{ fontSize: 14 }} />}
                 onClick={() => setShowFavorites(true)}
@@ -220,7 +220,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
               <TextField
                 fullWidth
                 size="small"
-                placeholder="Search themes..."
+                placeholder="搜索主题..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 InputProps={{
@@ -366,7 +366,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                                     component="button"
                                     type="button"
                                     onClick={(e) => handleCopyId(template.id, e)}
-                                    aria-label={`Copy ${template.id}`}
+                                    aria-label={`复制 ${template.id}`}
                                     sx={{
                                       display: 'inline-flex',
                                       alignItems: 'center',
@@ -390,7 +390,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                                       },
                                     }}
                                   >
-                                    {copiedId === template.id ? 'copied' : template.id}
+                                    {copiedId === template.id ? '已复制' : template.id}
                                     {copiedId === template.id ? (
                                       <Check sx={{ fontSize: 10 }} />
                                     ) : (
@@ -400,7 +400,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                                 }
                                 secondaryTypographyProps={{ component: 'div' }}
                               />
-                              <Tooltip title={favorites.has(template.id) ? 'Remove from favorites' : 'Add to favorites'}>
+                              <Tooltip title={favorites.has(template.id) ? '取消收藏' : '添加到收藏'}>
                                 <IconButton
                                   size="small"
                                   onClick={(e) => toggleFavorite(template.id, e)}
@@ -444,11 +444,11 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                     {showFavorites ? 'star_border' : 'search_off'}
                   </span>
                   <Typography variant="body2">
-                    {showFavorites ? 'No favorites yet' : 'No results'}
+                    {showFavorites ? '还没有收藏' : '未找到匹配主题'}
                   </Typography>
                   {showFavorites && (
                     <Typography variant="caption" sx={{ mt: 0.5, opacity: 0.7 }}>
-                      Click the star icon on any theme to add it to favorites
+                      点击任意主题右侧的星标即可加入收藏
                     </Typography>
                   )}
                 </Box>

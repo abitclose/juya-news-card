@@ -23,7 +23,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(200).send(png);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const status = message.toLowerCase().includes('unauthorized') ? 401 : 400;
+    const status = message.toLowerCase().includes('unauthorized') || message.includes('未授权') ? 401 : 400;
     return res.status(status).json({ error: message });
   }
 }

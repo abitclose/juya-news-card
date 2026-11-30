@@ -144,7 +144,7 @@ const Canvas: React.FC<CanvasProps> = ({
               color: md3Colors.surface.onSurfaceVariant,
             }}
           >
-            Generate a card to preview
+            生成卡片后在此预览
           </Typography>
         </Box>
       </Box>

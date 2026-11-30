@@ -6,6 +6,7 @@ import { parseJsonToContent, parseMarkdownToContent } from '../src/utils/markdow
 import { sanitizeDescHtml } from '../src/utils/desc-format';
 import { DEFAULT_SYSTEM_PROMPT } from '../src/services/llm-prompt';
 import { generateHtmlFromReactComponent } from './ssr-helper';
+import { maskApiKey, readPersistedSettings, writePersistedSettings } from './app-settings';
 
 type Json = Record<string, unknown>;
 
@@ -52,9 +53,9 @@ function parseCsvEnv(name: string): string[] {
   return raw.split(',').map(x => x.trim()).filter(Boolean);
 }
 
-const LLM_API_KEY = readEnv('LLM_API_KEY');
-const LLM_API_BASE_URL = readEnv('LLM_API_BASE_URL');
-const LLM_MODEL_DEFAULT = readEnv('LLM_MODEL') || 'gpt-4o-mini';
+const ENV_LLM_API_KEY = readEnv('LLM_API_KEY');
+const ENV_LLM_API_BASE_URL = readEnv('LLM_API_BASE_URL');
+const ENV_LLM_MODEL = readEnv('LLM_MODEL') || 'gpt-4o-mini';
 const LLM_TIMEOUT_MS_DEFAULT = parseIntEnv('LLM_TIMEOUT_MS', 120_000, 1000, 300_000);
 const LLM_MAX_RETRIES_DEFAULT = parseIntEnv('LLM_MAX_RETRIES', 0, 0, 10);
 const LLM_TEMPERATURE_DEFAULT = parseNumberEnv('LLM_TEMPERATURE', 0.7, 0, 2);
@@ -64,12 +65,41 @@ const LLM_MAX_TOKENS_CAP = parseIntEnv('LLM_MAX_TOKENS_CAP', 4096, 0, 200000);
 const LLM_MAX_TOKENS_DEFAULT = parseIntEnv('LLM_MAX_TOKENS_DEFAULT', 0, 0, LLM_MAX_TOKENS_CAP);
 const LLM_ALLOWED_MODELS = (() => {
   const values = parseCsvEnv('LLM_ALLOWED_MODELS');
-  if (!values.includes(LLM_MODEL_DEFAULT)) values.unshift(LLM_MODEL_DEFAULT);
+  if (!values.includes(ENV_LLM_MODEL)) values.unshift(ENV_LLM_MODEL);
   return values;
 })();
 const ALLOW_UNAUTHENTICATED_WRITE = parseBoolEnv('ALLOW_UNAUTHENTICATED_WRITE', process.env.NODE_ENV !== 'production');
 const API_BEARER_TOKEN = readEnv('API_BEARER_TOKEN');
 const MAX_INPUT_TEXT_CHARS = parseIntEnv('MAX_INPUT_TEXT_CHARS', 12000, 100, 100000);
+
+export type LlmApiKeySource = 'settings' | 'env' | 'none';
+
+export type LlmRuntimeConfig = {
+  apiKey: string;
+  baseURL: string;
+  model: string;
+  apiKeySource: LlmApiKeySource;
+};
+
+/**
+ * Resolves the LLM runtime configuration on every call.
+ *
+ * Priority: settings.json (written from the in-app "API Key" dialog) > .env / process env.
+ * Because it is resolved per request, a key saved from the UI takes effect immediately
+ * without restarting the server.
+ */
+export function resolveLlmRuntimeConfig(): LlmRuntimeConfig {
+  const persisted = readPersistedSettings();
+  const apiKey = (persisted.llmApiKey || ENV_LLM_API_KEY).trim();
+  const baseURL = (persisted.llmBaseUrl || ENV_LLM_API_BASE_URL).trim();
+  const model = (persisted.llmModel || ENV_LLM_MODEL).trim() || ENV_LLM_MODEL;
+  const apiKeySource: LlmApiKeySource = persisted.llmApiKey
+    ? 'settings'
+    : ENV_LLM_API_KEY
+      ? 'env'
+      : 'none';
+  return { apiKey, baseURL, model, apiKeySource };
+}
 
 function normalizeIcon(value: string, fallback = 'article'): string {
   const token = String(value || '').trim().toLowerCase().replaceAll('-', '_');
@@ -117,17 +147,21 @@ function isWriteAllowed(authHeader: string | null): boolean {
 }
 
 export function buildPublicConfig(): Json {
+  const llm = resolveLlmRuntimeConfig();
   return {
     llm: {
       allowClientLlmSettings: ALLOW_CLIENT_LLM_SETTINGS,
-      model: LLM_MODEL_DEFAULT,
+      model: llm.model,
       temperature: LLM_TEMPERATURE_DEFAULT,
       topP: LLM_TOP_P_DEFAULT,
       maxTokens: LLM_MAX_TOKENS_DEFAULT,
       timeoutMs: LLM_TIMEOUT_MS_DEFAULT,
       maxRetries: LLM_MAX_RETRIES_DEFAULT,
-      baseURL: LLM_API_BASE_URL,
+      baseURL: llm.baseURL,
       allowedModels: [...LLM_ALLOWED_MODELS],
+      apiKeyConfigured: Boolean(llm.apiKey),
+      apiKeyMasked: maskApiKey(llm.apiKey),
+      apiKeySource: llm.apiKeySource,
     },
   };
 }
@@ -154,21 +188,22 @@ export function healthPayload(): Json {
 
 export async function generateContent(inputTextRaw: unknown, authHeader: string | null): Promise<GeneratedContent> {
   if (!isWriteAllowed(authHeader)) {
-    throw new Error('Unauthorized');
+    throw new Error('未授权');
   }
-  if (!LLM_API_KEY) {
-    throw new Error('LLM_API_KEY is not configured on the server');
+  const llm = resolveLlmRuntimeConfig();
+  if (!llm.apiKey) {
+    throw new Error('服务端未配置 LLM API 密钥。请在页面右上角「API 密钥」中填写并保存。');
   }
 
   const inputText = String(inputTextRaw || '').trim();
-  if (!inputText) throw new Error('Missing inputText');
+  if (!inputText) throw new Error('缺少输入文本（inputText）');
   if (inputText.length > MAX_INPUT_TEXT_CHARS) {
-    throw new Error(`inputText is too long (>${MAX_INPUT_TEXT_CHARS} chars)`);
+    throw new Error(`输入文本过长（超过 ${MAX_INPUT_TEXT_CHARS} 个字符）`);
   }
 
   const client = new OpenAI({
-    apiKey: LLM_API_KEY,
-    baseURL: LLM_API_BASE_URL || undefined,
+    apiKey: llm.apiKey,
+    baseURL: llm.baseURL || undefined,
     timeout: LLM_TIMEOUT_MS_DEFAULT,
     maxRetries: LLM_MAX_RETRIES_DEFAULT,
   });
@@ -176,7 +211,7 @@ export async function generateContent(inputTextRaw: unknown, authHeader: string 
   let response: unknown;
   try {
     response = await client.chat.completions.create({
-      model: LLM_MODEL_DEFAULT,
+      model: llm.model,
       temperature: LLM_TEMPERATURE_DEFAULT,
       top_p: LLM_TOP_P_DEFAULT,
       ...(LLM_MAX_TOKENS_DEFAULT > 0 ? { max_tokens: LLM_MAX_TOKENS_DEFAULT } : {}),
@@ -188,17 +223,103 @@ export async function generateContent(inputTextRaw: unknown, authHeader: string 
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `LLM upstream request failed: ${message}. ` +
-      `baseURL=${LLM_API_BASE_URL || 'default'} model=${LLM_MODEL_DEFAULT}`,
+      `LLM 上游请求失败：${message}。` +
+      `baseURL=${llm.baseURL || 'default'} model=${llm.model}`,
     );
   }
 
   const rawText = extractLlmText(response);
   const content = parseMarkdownToContent(rawText) || parseJsonToContent(rawText);
   if (!content) {
-    throw new Error('LLM returned an unsupported payload format');
+    throw new Error('LLM 返回了无法解析的数据格式');
   }
   return content;
+}
+
+export type UpdateLlmSettingsInput = {
+  llmApiKey?: string;
+  llmBaseUrl?: string;
+  llmModel?: string;
+};
+
+type CredentialCheckResult = { ok: true } | { ok: false; message: string; status?: number };
+
+async function validateLlmCredentials(apiKey: string, baseUrl: string): Promise<CredentialCheckResult> {
+  const timeoutMs = Math.min(LLM_TIMEOUT_MS_DEFAULT, 30_000);
+  const endpoint = `${(baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '')}/models`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: controller.signal,
+    });
+    if (response.ok) return { ok: true };
+
+    let detail = '';
+    try {
+      detail = (await response.text()).slice(0, 300);
+    } catch {
+      // ignore body read errors
+    }
+    return {
+      ok: false,
+      status: response.status,
+      message: `HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
+    };
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      return { ok: false, message: `验证请求超时（${timeoutMs}ms）` };
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, message };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Validates the credentials against `${baseURL}/models` (no tokens are consumed,
+ * just an authenticated list request) and, on success, persists them to data/settings.json.
+ * The next generation request picks the new values up immediately.
+ */
+export async function updateLlmSettings(input: UpdateLlmSettingsInput, authHeader: string | null): Promise<void> {
+  if (!isWriteAllowed(authHeader)) {
+    throw new Error('未授权');
+  }
+
+  const hasKey = input.llmApiKey !== undefined;
+  const hasBase = input.llmBaseUrl !== undefined;
+  const hasModel = input.llmModel !== undefined;
+  if (!hasKey && !hasBase && !hasModel) {
+    throw new Error('没有需要保存的改动');
+  }
+
+  const current = resolveLlmRuntimeConfig();
+  const nextKey = hasKey ? String(input.llmApiKey || '').trim() : current.apiKey;
+  if (!nextKey) throw new Error('API Key 不能为空');
+  const nextBase = hasBase ? String(input.llmBaseUrl || '').trim() : current.baseURL;
+  if (nextBase && !/^https?:\/\//i.test(nextBase)) {
+    throw new Error('API 地址必须以 http:// 或 https:// 开头');
+  }
+  const nextModel = hasModel ? String(input.llmModel || '').trim() : current.model;
+  if (!nextModel) throw new Error('模型名称不能为空');
+
+  const validation = await validateLlmCredentials(nextKey, nextBase);
+  if (!validation.ok) {
+    const suffix = validation.status === 401 || validation.status === 403 ? '（API Key 无效或无权限）' : '';
+    throw new Error(`API Key 校验失败${suffix}：${validation.message}`);
+  }
+
+  const persisted = readPersistedSettings();
+  writePersistedSettings({
+    ...persisted,
+    llmApiKey: nextKey,
+    llmBaseUrl: nextBase,
+    llmModel: nextModel,
+  });
 }
 
 function parseRenderRequest(body: Json): RenderRequestBody {
@@ -219,24 +340,24 @@ function parseRenderRequest(body: Json): RenderRequestBody {
 }
 
 function validateRenderRequest(req: RenderRequestBody): string | null {
-  if (!req.templateId) return 'Missing `templateId`';
-  if (!TEMPLATES[req.templateId]) return `Unknown templateId: ${req.templateId}`;
-  if (!TEMPLATES[req.templateId]?.ssrReady) return `Template not SSR-ready: ${req.templateId}`;
-  if (!req.mainTitle) return 'Missing `mainTitle`';
+  if (!req.templateId) return '缺少模板 ID（templateId）';
+  if (!TEMPLATES[req.templateId]) return `未知模板 ID：${req.templateId}`;
+  if (!TEMPLATES[req.templateId]?.ssrReady) return `模板不支持服务端渲染：${req.templateId}`;
+  if (!req.mainTitle) return '缺少主标题（mainTitle）';
   if (!Array.isArray(req.cards) || req.cards.length < 1 || req.cards.length > 8) {
-    return '`cards` must be an array with length 1..8';
+    return 'cards 必须是长度为 1~8 的数组';
   }
   for (const [idx, c] of req.cards.entries()) {
-    if (!c.title) return `cards[${idx}].title is required`;
-    if (!c.desc) return `cards[${idx}].desc is required`;
-    if (!c.icon) return `cards[${idx}].icon is required`;
+    if (!c.title) return `cards[${idx}].title 不能为空`;
+    if (!c.desc) return `cards[${idx}].desc 不能为空`;
+    if (!c.icon) return `cards[${idx}].icon 不能为空`;
   }
   return null;
 }
 
 export async function renderPng(body: Json, authHeader: string | null): Promise<Buffer> {
   if (!isWriteAllowed(authHeader)) {
-    throw new Error('Unauthorized');
+    throw new Error('未授权');
   }
 
   const req = parseRenderRequest(body);

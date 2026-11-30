@@ -26,6 +26,12 @@ output/*
 # Generated previews
 card-*.png
 
+# Local runtime data (API key saved from the in-app dialog) and portable build output
+data/
+dist-portable/
+.playwright-browsers/
+.npm-cache/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

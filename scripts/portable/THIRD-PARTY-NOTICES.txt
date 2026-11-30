@@ -1,0 +1,116 @@
+======================================================================
+ juya-news-card 便携版 —— 第三方组件许可说明（Third-Party Notices）
+======================================================================
+
+本便携版（juya-news-card-portable）在分发时包含以下第三方组件。
+本文件汇总各组件的名称、版本、许可类型与版权声明；各组件的完整许可原文
+可从其官方仓库或随附的 LICENSE 文件获取（见每节末尾）。
+
+若你只是个人使用本工具，通常无需关注本文件；若你要再分发本便携包，
+请保留本文件与各组件的许可信息。
+
+----------------------------------------------------------------------
+1. Node.js 运行时（runtime\node.exe）
+----------------------------------------------------------------------
+组件：Node.js（https://nodejs.org/）
+许可：MIT License
+版权：Copyright Node.js contributors. Copyright Joyent, Inc. and other Node
+      contributors.
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+完整许可：https://github.com/nodejs/node/blob/main/LICENSE
+
+----------------------------------------------------------------------
+2. Chromium 无头浏览器（browsers\chromium_headless_shell-1200\）
+----------------------------------------------------------------------
+组件：Chromium Headless Shell（https://www.chromium.org/）
+许可：BSD 3-Clause License（Chromium 主许可，另含大量第三方组件许可）
+版权：Copyright 2014 The Chromium Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice,
+  this list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+* Neither the name of Google Inc. nor the names of its contributors may be
+  used to endorse or promote products derived from this software without
+  specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+Chromium 二进制中还静态链接了数百个第三方组件（如 ICU、Skia、V8、zlib、
+libpng、BoringSSL 等），其许可清单请见 Chrome 的「关于」页面
+（chrome://credits）或 https://chromium.googlesource.com/chromium/src/+/main/docs/linux/licenses.md
+
+说明：本便携版只包含 headless shell（无完整界面），用于服务端 PNG 渲染。
+
+----------------------------------------------------------------------
+3. Playwright（app\node_modules\playwright、playwright-core）
+----------------------------------------------------------------------
+组件：Playwright（https://github.com/microsoft/playwright）
+许可：Apache License 2.0
+版权：Copyright (c) Microsoft Corporation.
+
+完整许可文本随包提供：app\node_modules\playwright\LICENSE
+（该包内的第三方依赖许可见 app\node_modules\<包名>\LICENSE*）
+
+----------------------------------------------------------------------
+4. 本应用（app\ = juya-news-card）
+----------------------------------------------------------------------
+组件：juya-news-card（https://github.com/JupiterFeng/juya-news-card）
+许可：MIT License
+版权：Copyright (c) JupiterFeng
+完整许可文本随包提供：app\node_modules 同级与应用内；源码仓库根目录有 LICENSE。
+
+----------------------------------------------------------------------
+5. 应用依赖的 npm 软件包（app\node_modules\）
+----------------------------------------------------------------------
+本应用由 Next.js + React + MUI + OpenAI SDK 等 npm 软件包组成。
+这些软件包均随包内 app\node_modules 提供，其许可类型以各包
+package.json 的 "license" 字段为准，完整许可原文见
+app\node_modules\<包名>\LICENSE* 文件。
+主流许可包括 MIT、Apache-2.0、BSD-3-Clause、ISC 等。
+
+----------------------------------------------------------------------
+6. 字体
+----------------------------------------------------------------------
+应用界面在联网时从 Google Fonts CDN 加载 Google Sans / Roboto /
+Noto Sans SC / Material Icons 等字体；离线时自动回退到系统字体。
+这些字体不随本便携包分发，使用受各自字体许可（多为 SIL OFL / Apache-2.0）约束。
+
+----------------------------------------------------------------------
+更新日期：2026-11-30
+生成方式：scripts/portable/THIRD-PARTY-NOTICES.txt（随包复制）
+======================================================================

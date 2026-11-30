@@ -24,7 +24,7 @@ function toContentOrThrow(payload: unknown): GeneratedContent {
   const serialized = JSON.stringify(payload);
   const parsed = parseJsonToContent(serialized);
   if (!parsed) {
-    throw new Error('Invalid response payload format');
+    throw new Error('响应数据格式无效');
   }
   return parsed;
 }
@@ -56,7 +56,7 @@ export const generateCardContent = async (
 ): Promise<GeneratedContent> => {
   const text = String(inputText || '').trim();
   if (!text) {
-    throw new Error('Input text is empty');
+    throw new Error('输入文本不能为空');
   }
 
   const timeoutMs = normalizeTimeoutMs(DEFAULT_TIMEOUT_MS);
@@ -112,7 +112,7 @@ export const generateCardContent = async (
 
     if (!response.ok) {
       const message = await parseErrorMessage(response);
-      throw new Error(`Generation request failed (${response.status}): ${message}`);
+      throw new Error(`生成请求失败（HTTP ${response.status}）：${message}`);
     }
 
     const payload = await response.json() as { data?: unknown };
@@ -120,19 +120,19 @@ export const generateCardContent = async (
     return content;
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
-      throw new Error(`Generation request timed out after ${timeoutMs}ms`);
+      throw new Error(`生成请求超时（${timeoutMs} 毫秒）`);
     }
     console.error('Failed to generate content:', error);
     if (error instanceof TypeError) {
       throw new Error(
-        `Failed to reach generation API. Tried: ${primary.endpoint}. ` +
-        'Please check "App Backend API Base URL" in settings or use /api.'
+        `无法连接生成接口（已尝试：${primary.endpoint}）。` +
+        '请检查设置中的「应用后端 API 地址」，或改用 /api。'
       );
     }
     if (error instanceof Error) {
       throw error;
     }
-    throw new Error('Failed to generate content. Please check backend API settings.');
+    throw new Error('生成内容失败，请检查后端 API 设置。');
   } finally {
     clearTimeout(timeoutId);
   }

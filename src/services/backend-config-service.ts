@@ -5,6 +5,8 @@ import {
 } from '../utils/request-security';
 import { readPublicEnv } from '../utils/runtime-env';
 
+export type LlmApiKeySource = 'settings' | 'env' | 'none';
+
 export interface BackendLlmRuntimeConfig {
   allowClientLlmSettings: boolean;
   model: string;
@@ -15,6 +17,15 @@ export interface BackendLlmRuntimeConfig {
   maxRetries: number;
   baseURL: string;
   allowedModels: string[];
+  apiKeyConfigured: boolean;
+  apiKeyMasked: string;
+  apiKeySource: LlmApiKeySource;
+}
+
+export interface UpdateBackendLlmSettingsInput {
+  llmApiKey?: string;
+  llmBaseUrl?: string;
+  llmModel?: string;
 }
 
 function toFiniteNumber(value: unknown, fallback: number): number {
@@ -63,6 +74,26 @@ async function parseErrorMessage(response: Response): Promise<string> {
   }
 }
 
+function parseLlmRuntimeConfig(llm: Record<string, unknown>): BackendLlmRuntimeConfig {
+  const rawSource = toStringValue(llm.apiKeySource, 'none');
+  const apiKeySource: LlmApiKeySource = rawSource === 'settings' || rawSource === 'env' ? rawSource : 'none';
+
+  return {
+    allowClientLlmSettings: toBoolean(llm.allowClientLlmSettings, false),
+    model: toStringValue(llm.model, ''),
+    temperature: toFiniteNumber(llm.temperature, 0.7),
+    topP: toFiniteNumber(llm.topP, 1),
+    maxTokens: Math.max(0, Math.round(toFiniteNumber(llm.maxTokens, 0))),
+    timeoutMs: Math.max(1000, Math.round(toFiniteNumber(llm.timeoutMs, 60000))),
+    maxRetries: Math.max(0, Math.round(toFiniteNumber(llm.maxRetries, 0))),
+    baseURL: toStringValue(llm.baseURL, ''),
+    allowedModels: toStringArray(llm.allowedModels),
+    apiKeyConfigured: toBoolean(llm.apiKeyConfigured, false),
+    apiKeyMasked: toStringValue(llm.apiKeyMasked, ''),
+    apiKeySource,
+  };
+}
+
 export async function fetchBackendLlmRuntimeConfig(configuredBaseUrl?: string): Promise<BackendLlmRuntimeConfig> {
   const primary = resolveEndpoint({
     configuredBaseUrl: configuredBaseUrl?.trim(),
@@ -103,21 +134,67 @@ export async function fetchBackendLlmRuntimeConfig(configuredBaseUrl?: string): 
 
   if (!response.ok) {
     const message = await parseErrorMessage(response);
-    throw new Error(`Backend config request failed (${response.status}): ${message}`);
+    throw new Error(`获取后端配置失败（HTTP ${response.status}）：${message}`);
   }
 
   const payload = await response.json() as { llm?: Record<string, unknown> };
-  const llm = payload?.llm ?? {};
+  return parseLlmRuntimeConfig(payload?.llm ?? {});
+}
 
-  return {
-    allowClientLlmSettings: toBoolean(llm.allowClientLlmSettings, false),
-    model: toStringValue(llm.model, ''),
-    temperature: toFiniteNumber(llm.temperature, 0.7),
-    topP: toFiniteNumber(llm.topP, 1),
-    maxTokens: Math.max(0, Math.round(toFiniteNumber(llm.maxTokens, 0))),
-    timeoutMs: Math.max(1000, Math.round(toFiniteNumber(llm.timeoutMs, 60000))),
-    maxRetries: Math.max(0, Math.round(toFiniteNumber(llm.maxRetries, 0))),
-    baseURL: toStringValue(llm.baseURL, ''),
-    allowedModels: toStringArray(llm.allowedModels),
+/**
+ * Saves LLM credentials (API key / base URL / model) through `POST /api/settings`.
+ * The backend validates the key against `${baseURL}/models` before persisting it to
+ * data/settings.json, so the next Generate request works without a restart.
+ */
+export async function updateBackendLlmSettings(
+  input: UpdateBackendLlmSettingsInput,
+  configuredBaseUrl?: string
+): Promise<BackendLlmRuntimeConfig> {
+  const primary = resolveEndpoint({
+    configuredBaseUrl: configuredBaseUrl?.trim(),
+    fallbackBaseUrl: '/api',
+    actionPath: '/settings',
+    allowCrossOriginApi: isCrossOriginApiAllowed(),
+  });
+  const fallback = resolveEndpoint({
+    configuredBaseUrl: '/api',
+    fallbackBaseUrl: '/api',
+    actionPath: '/settings',
+    allowCrossOriginApi: true,
+  });
+
+  const doRequest = async (target: { endpoint: string; sameOrigin: boolean }) => {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    const token = resolveBearerToken(getApiBearerToken(), target.sameOrigin);
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    return fetch(target.endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(input),
+    });
   };
+
+  let response: Response;
+  try {
+    response = await doRequest(primary);
+  } catch (error) {
+    const canFallback = Boolean(configuredBaseUrl?.trim()) && primary.endpoint !== fallback.endpoint;
+    const isNetworkError = error instanceof TypeError;
+    if (!canFallback || !isNetworkError) {
+      throw error;
+    }
+    response = await doRequest(fallback);
+  }
+
+  if (!response.ok) {
+    const message = await parseErrorMessage(response);
+    throw new Error(`保存 API 设置失败（HTTP ${response.status}）：${message}`);
+  }
+
+  const payload = await response.json() as { llm?: Record<string, unknown> };
+  return parseLlmRuntimeConfig(payload?.llm ?? {});
 }

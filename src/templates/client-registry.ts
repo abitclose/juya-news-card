@@ -56,7 +56,7 @@ export async function loadTemplateConfig(templateId: string): Promise<TemplateCo
   const summary = TEMPLATE_SUMMARIES[templateId];
   const template = TEMPLATES[templateId];
   if (!summary || !template) {
-    throw new Error(`Unknown templateId: ${templateId}`);
+    throw new Error(`未知模板 ID：${templateId}`);
   }
 
   return {

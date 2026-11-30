@@ -19,6 +19,7 @@ import {
   ChevronRight,
   ContentCopy,
   PlayArrow,
+  Key,
   Tune,
   Image as ImageIcon,
 } from '@mui/icons-material';
@@ -29,6 +30,7 @@ import {
 } from './services/backend-config-service';
 import { GeneratedContent } from './types';
 import Canvas from './components/Canvas';
+import ApiKeyDialog from './components/ApiKeyDialog';
 import GlobalSettingsDrawer from './components/GlobalSettingsDrawer';
 import TemplateSelector from './components/TemplateSelector';
 import type { TemplateConfig } from './templates/types';
@@ -79,6 +81,10 @@ const App: React.FC = () => {
   const [backendLlmConfig, setBackendLlmConfig] = useState<BackendLlmRuntimeConfig | null>(null);
   const [backendLlmConfigLoading, setBackendLlmConfigLoading] = useState(false);
   const [backendLlmConfigError, setBackendLlmConfigError] = useState<string | null>(null);
+  const [showApiKeyDialog, setShowApiKeyDialog] = useState(false);
+  const [apiKeyDialogNotice, setApiKeyDialogNotice] = useState<string | null>(null);
+  const [backendConfigRefresh, setBackendConfigRefresh] = useState(0);
+  const autoApiKeyPromptedRef = useRef(false);
   const cdnIconList = useCdnIconList(
     Boolean(globalSettings.iconMapping?.enabled),
     globalSettings.iconMapping?.cdnUrl || ''
@@ -154,12 +160,18 @@ const App: React.FC = () => {
       .then(config => {
         if (canceled) return;
         setBackendLlmConfig(config);
+        // First run of the portable package: no key anywhere yet -> guide the user once.
+        if (!config.apiKeyConfigured && !autoApiKeyPromptedRef.current) {
+          autoApiKeyPromptedRef.current = true;
+          setApiKeyDialogNotice('这是首次使用：请先填写 API 密钥，保存后即可生成卡片（密钥仅保存在本机）。');
+          setShowApiKeyDialog(true);
+        }
       })
       .catch(error => {
         if (canceled) return;
         const message = error instanceof Error ? error.message : String(error);
         setBackendLlmConfig(null);
-        setBackendLlmConfigError(`Failed to load backend config: ${message}`);
+        setBackendLlmConfigError(`加载后端配置失败：${message}`);
       })
       .finally(() => {
         if (canceled) return;
@@ -169,7 +181,7 @@ const App: React.FC = () => {
     return () => {
       canceled = true;
     };
-  }, [globalSettings.llm.baseURL]);
+  }, [globalSettings.llm.baseURL, backendConfigRefresh]);
 
   const currentTemplateSummary = templateSummaries[templateId];
   const templateDisplayName = currentTemplate?.name || currentTemplateSummary?.name || templateId;
@@ -229,7 +241,13 @@ const App: React.FC = () => {
       setSelectedMockIndex(null);
     } catch (error) {
       console.error(error);
-      alert('Error generating content. Please check backend API settings and try again.');
+      const message = error instanceof Error ? error.message : String(error);
+      if (/(401|403|unauthorized|未授权|not configured|api key|api 密钥|未配置|密钥)/i.test(message)) {
+        setApiKeyDialogNotice(`生成失败：${message}`);
+        setShowApiKeyDialog(true);
+      } else {
+        alert(`生成失败：${message}`);
+      }
     } finally {
       setLoading(false);
     }
@@ -405,7 +423,7 @@ const App: React.FC = () => {
                     variant="caption"
                     sx={{ color: md3Colors.surface.onSurfaceVariant }}
                   >
-                    Visual summary generator
+                    可视化摘要生成器
                   </Typography>
                 </Box>
               </Box>
@@ -433,24 +451,24 @@ const App: React.FC = () => {
                       letterSpacing: '0.5px',
                     }}
                   >
-                    INPUT TEXT
+                    输入文本
                   </Typography>
                   <Box sx={{ flex: 1 }} />
                   <Chip
-                    label="Example"
+                    label="示例"
                     size="small"
                     onClick={() => { setInputText(EXAMPLE_TEXT); setSelectedMockIndex(null); }}
                     sx={{ cursor: 'pointer', height: 24, fontSize: 12 }}
                   />
                   <Chip
-                    label="Clear"
+                    label="清空"
                     size="small"
                     variant="outlined"
                     onClick={() => { setInputText(''); setGeneratedText(''); setData(null); setSelectedMockIndex(null); }}
                     sx={{ cursor: 'pointer', height: 24, fontSize: 12 }}
                   />
                   <Chip
-                    label="Generate"
+                    label="生成"
                     size="small"
                     color="primary"
                     icon={loading ? <CircularProgress size={14} color="inherit" /> : <AutoAwesome sx={{ fontSize: 14 }} />}
@@ -462,7 +480,7 @@ const App: React.FC = () => {
                 <TextField
                   multiline
                   fullWidth
-                  placeholder="Paste your article or text here..."
+                  placeholder="在此粘贴文章或文本..."
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   sx={{
@@ -499,11 +517,11 @@ const App: React.FC = () => {
                       letterSpacing: '0.5px',
                     }}
                   >
-                    GENERATED CONTENT
+                    生成内容
                   </Typography>
                   <Box sx={{ flex: 1 }} />
                   <Chip
-                    label="Apply"
+                    label="应用"
                     size="small"
                     color="primary"
                     variant="outlined"
@@ -516,7 +534,7 @@ const App: React.FC = () => {
                 <TextField
                   multiline
                   fullWidth
-                  placeholder="Generated content will appear here..."
+                  placeholder="生成的内容将显示在这里..."
                   value={generatedText}
                   onChange={(e) => setGeneratedText(e.target.value)}
                   sx={{
@@ -565,7 +583,7 @@ const App: React.FC = () => {
                   {MOCK_SCENARIOS.map((item, index) => (
                     <Chip
                       key={index}
-                      label={`${item.cards.length} cards`}
+                      label={`${item.cards.length} 张卡片`}
                       size="small"
                       variant={selectedMockIndex === index ? 'filled' : 'outlined'}
                       color={selectedMockIndex === index ? 'primary' : 'default'}
@@ -586,7 +604,7 @@ const App: React.FC = () => {
                   onClick={handleDownload}
                   startIcon={downloadingHtml ? <Refresh sx={{ animation: 'spin 1s linear infinite' }} /> : <Download />}
                 >
-                  {downloadingHtml ? 'Preparing...' : 'Download HTML'}
+                  {downloadingHtml ? '准备中...' : '下载 HTML'}
                 </Button>
                 <Button
                   sx={{ flex: 1 }}
@@ -596,7 +614,7 @@ const App: React.FC = () => {
                   onClick={handleDownloadImage}
                   startIcon={downloadingImage ? <Refresh sx={{ animation: 'spin 1s linear infinite' }} /> : <ImageIcon />}
                 >
-                  {downloadingImage ? 'Rendering...' : `Download ${globalSettings.exportFormat.toUpperCase()}`}
+                  {downloadingImage ? '渲染中...' : `下载 ${globalSettings.exportFormat.toUpperCase()}`}
                 </Button>
               </Box>
             </Box>
@@ -607,7 +625,7 @@ const App: React.FC = () => {
       {/* 侧边栏切换按钮 - MD3 FAB style */}
       <IconButton
         onClick={() => setShowSidebar(!showSidebar)}
-        title={showSidebar ? 'Collapse sidebar' : 'Expand sidebar'}
+        title={showSidebar ? '收起侧边栏' : '展开侧边栏'}
         sx={{
           position: 'absolute',
           left: TEMPLATE_SELECTOR_WIDTH + (showSidebar ? SIDEBAR_WIDTH - 20 : -20),
@@ -659,7 +677,7 @@ const App: React.FC = () => {
             variant="body2"
             sx={{ color: md3Colors.surface.onSurfaceVariant }}
           >
-            Canvas 1920 × 1080
+            画布 1920 × 1080
           </Typography>
           <Chip
             label={`${Math.round(scale * 100)}%`}
@@ -674,7 +692,7 @@ const App: React.FC = () => {
           {data && (
             <Chip
               icon={<CheckCircle sx={{ fontSize: 14 }} />}
-              label="Generated"
+              label="已生成"
               size="small"
               color="success"
               variant="outlined"
@@ -682,7 +700,27 @@ const App: React.FC = () => {
             />
           )}
           <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Tooltip title="Global settings panel · Ctrl/Cmd+Enter Generate · Shift+Alt+←/→ Template · Shift+Alt+↑/↓ Mock">
+            <Tooltip
+              title={
+                backendLlmConfig?.apiKeyConfigured
+                  ? 'API 密钥 已配置，点击可更换或修改'
+                  : 'API 密钥 未配置，点击填写'
+              }
+            >
+              <Chip
+                icon={<Key sx={{ fontSize: 14 }} />}
+                label={backendLlmConfig?.apiKeyConfigured ? 'API 密钥' : 'API 密钥 未配置'}
+                size="small"
+                variant="outlined"
+                color={backendLlmConfig?.apiKeyConfigured ? 'default' : 'warning'}
+                onClick={() => {
+                  setApiKeyDialogNotice(null);
+                  setShowApiKeyDialog(true);
+                }}
+                sx={{ height: 28, fontSize: '0.75rem', cursor: 'pointer' }}
+              />
+            </Tooltip>
+            <Tooltip title="全局设置 · Ctrl/Cmd+Enter 生成 · Shift+Alt+←/→ 切换模板 · Shift+Alt+↑/↓ 切换示例">
               <IconButton
                 size="small"
                 onClick={() => setShowSettingsPanel(true)}
@@ -697,7 +735,7 @@ const App: React.FC = () => {
             >
               {templateDisplayName}
             </Typography>
-            <Tooltip title="Copy template ID">
+            <Tooltip title="复制模板 ID">
               <IconButton
                 size="small"
                 onClick={() => navigator.clipboard.writeText(templateId)}
@@ -755,7 +793,7 @@ const App: React.FC = () => {
               >
                 <CircularProgress size={22} />
                 <Typography variant="caption">
-                  {templateLoadError ? `Template load failed: ${templateLoadError}` : 'Loading template...'}
+                  {templateLoadError ? `模板加载失败：${templateLoadError}` : '正在加载模板...'}
                 </Typography>
               </Box>
             )}
@@ -775,6 +813,23 @@ const App: React.FC = () => {
         onUpdateApiBaseUrl={updateApiBaseUrl}
         onUpdateSettings={updateGlobalSettings}
         onUpdateIconMappingSetting={updateIconMappingSetting}
+      />
+
+      <ApiKeyDialog
+        open={showApiKeyDialog}
+        config={backendLlmConfig}
+        apiBaseUrl={globalSettings.llm.baseURL}
+        notice={apiKeyDialogNotice}
+        onClose={() => {
+          setShowApiKeyDialog(false);
+          setApiKeyDialogNotice(null);
+        }}
+        onSaved={config => {
+          setBackendLlmConfig(config);
+          setBackendLlmConfigError(null);
+          setApiKeyDialogNotice(null);
+          setBackendConfigRefresh(prev => prev + 1);
+        }}
       />
     </Box>
   );

@@ -29,7 +29,10 @@
     "audit-themes:runtime:critical": "node --import tsx scripts/audit-runtime-layout-risk.ts --critical-only",
     "audit-themes:runtime:strict": "node --import tsx scripts/audit-runtime-layout-risk.ts --fail-on-findings",
     "audit-themes:visual": "node --import tsx scripts/audit-visual-consistency.ts",
-    "review-pack": "node --import tsx scripts/generate-review-pack.ts"
+    "review-pack": "node --import tsx scripts/generate-review-pack.ts",
+    "portable": "node scripts/build-portable.mjs",
+    "portable:zip": "node scripts/zip-portable.mjs",
+    "portable:all": "npm run build && node scripts/build-portable.mjs && node scripts/zip-portable.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

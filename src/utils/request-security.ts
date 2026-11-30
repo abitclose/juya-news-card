@@ -48,14 +48,14 @@ export function resolveEndpoint(options: ResolveEndpointOptions): ResolvedEndpoi
   const url = new URL(`${base}${actionPath}`, origin);
 
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(`Unsupported API protocol: ${url.protocol}`);
+    throw new Error(`不支持的 API 协议：${url.protocol}`);
   }
 
   const sameOrigin = url.origin === origin;
   if (!sameOrigin && !options.allowCrossOriginApi) {
     throw new Error(
-      `Cross-origin API endpoint is blocked by security policy: ${url.origin}. ` +
-      'Set VITE_ALLOW_CROSS_ORIGIN_API=true only if you fully trust that endpoint.'
+      `跨域 API 地址被安全策略拦截：${url.origin}。` +
+      '只有在完全信任该地址时，才可设置 VITE_ALLOW_CROSS_ORIGIN_API=true。'
     );
   }
 

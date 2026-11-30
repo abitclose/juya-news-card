@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import Script from 'next/script';
 
 export const metadata: Metadata = {
-  title: 'juya-news-card',
-  description: 'AI-powered news card generation and rendering tool.',
+  title: 'juya-news-card - AI 新闻卡片生成器',
+  description: 'AI 驱动的新闻卡片生成与渲染工具。',
   icons: {
     icon: '/favicon.png',
   },

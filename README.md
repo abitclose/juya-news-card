@@ -97,6 +97,63 @@ curl http://127.0.0.1:3000/healthz
 - 对外端口默认 `3000`。
 - `docker compose` 会先读 `.env`，再读 `.env.docker`（可选覆盖）。
 
+## Windows 便携版（免安装一键包）
+适用场景：Windows 10/11 64 位，目标电脑不想安装 Node.js、浏览器或任何依赖。
+
+- 解压 `免安装版/juya-news-card-portable-win64.zip` 到任意目录（路径可含中文/空格）
+- 双击 `启动.bat`：内置 Node 运行时启动本地服务，并自动打开浏览器（默认 `http://127.0.0.1:3921`，端口占用时自动顺延）
+- 首次使用：页面自动弹出「API Key 设置」，填入 API Key（DeepSeek 默认 `https://api.deepseek.com/v1` + `deepseek-chat`）
+- 之后随时点页面右上角「API Key」按钮即可更换 Key / 接口地址 / 模型，保存后立即生效，无需重启
+- API Key 只保存在本机 `data/settings.json`，换电脑时把整个目录拷走即可
+
+自行构建便携包（开发者，在 `项目源码/` 内执行）：
+
+```bash
+npm run build          # 生成 .next/standalone（next.config.ts 已开启 output: 'standalone'）
+npm run portable       # 组装 ../免安装版/juya-news-card-portable（内置 Node、standalone 应用、Playwright headless Chromium）
+npm run portable:zip   # 压缩为 ../免安装版/juya-news-card-portable-win64.zip
+npm run portable:all   # 一条龙：build + portable + portable:zip
+```
+
+目录结构约定（便于维护）：
+
+```text
+juya-news-card/
+├── 项目源码/     # 本仓库：源码、依赖、本地配置，日常开发都在这里
+└── 免安装版/     # 发布产物：可双击运行的便携版目录 + 分发的 zip（不纳入 git）
+```
+
+输出目录可用环境变量 `PORTABLE_OUT_DIR` 覆盖（默认即 `../免安装版`）。
+
+说明：
+- 便携包内 `app/.env` 的 `LLM_API_KEY` 为空，真实 Key 不会被打进压缩包（`scripts/build-portable.mjs` 会做泄漏检查）。
+- `ALLOW_UNAUTHENTICATED_WRITE=true` 仅用于本机单机场景，服务只监听 `127.0.0.1`。
+- PNG 导出使用 Playwright 的 `chromium_headless_shell`（仅 headless shell，不含完整 Chrome）；拆包约 411 MB，zip 约 160 MB。
+- 包内含 `THIRD-PARTY-NOTICES.txt`（Node.js / Chromium / Playwright 等第三方组件许可说明）。
+
+### 发布到 GitHub（Release）
+
+源码仓库只放源码；zip 约 160 MB，**不要提交进 git**（GitHub 单文件上限 100 MB），应作为 GitHub Release 资产上传：
+
+1. 提交并推送源码：
+   ```bash
+   git add -A
+   git commit -m "feat: 全量中文界面、页面内 API Key 管理、Windows 免安装便携版"
+   git push
+   ```
+2. 在 `项目源码/` 内重新生成发布物：
+   ```bash
+   npm run portable:all   # 输出到 ../免安装版/
+   ```
+3. GitHub → Releases → Draft a new release → 上传 `免安装版/juya-news-card-portable-win64.zip` 作为资产。
+
+### 隐私与安全须知
+
+- `.env`、`data/`、`dist-portable/`、`.playwright-browsers/`、`.npm-cache/` 均在 `.gitignore` 中，真实 API Key 不会进入 git 历史。
+- 便携包内 `app/.env` 的 `LLM_API_KEY` 为空；`scripts/build-portable.mjs` 会在打包后扫描并拒绝包含开发 Key 的产物。
+- 运行时 Key 由用户自己在 UI 中填写，保存在本机 `data/settings.json`（zip 不包含该文件）。
+- 不要上传或分享解压后的便携目录（其中可能含你自己填写的 `data/settings.json`）；对外分发只使用 zip。
+
 ## 默认端口
 - Next.js 服务：`3000`
 
