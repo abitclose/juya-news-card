@@ -19,6 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sanitizePortablePaths } from './sanitize-portable-paths.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_ROOT = process.env.PORTABLE_OUT_DIR
@@ -212,6 +213,9 @@ async function main() {
   fs.copyFileSync(path.join(TEMPLATE_DIR, '使用说明.txt'), path.join(PKG_DIR, '使用说明.txt'));
   fs.copyFileSync(path.join(TEMPLATE_DIR, 'THIRD-PARTY-NOTICES.txt'), path.join(PKG_DIR, 'THIRD-PARTY-NOTICES.txt'));
   writePortableEnv();
+
+  console.log('[portable] 清理构建时嵌入的本机绝对路径...');
+  sanitizePortablePaths(PKG_DIR);
 
   console.log('[portable] 安全检查：确认开发用 API Key 未被打入便携包...');
   assertNoSecretLeak(readProjectApiKey());
