@@ -9,6 +9,13 @@ import {
   getStandardTitleConfig,
 } from './layout-calculator';
 import { readPublicEnv } from './runtime-env';
+import {
+  type CardRenderOptions,
+  applyRenderOptionsToContent,
+  buildCanvasOverrideCss,
+  formatPageBadgeText,
+  resolveCardRenderOptions,
+} from './canvas-presets';
 
 interface GeneratePreviewHtmlOptions {
   template: TemplateConfig;
@@ -26,6 +33,10 @@ interface GeneratePreviewHtmlOptions {
    * Bottom reserve (px) injected into preview/export layout scripts.
    */
   bottomReservedPx?: number;
+  /**
+   * Optional canvas preset, icon display mode, title visibility and page badge options.
+   */
+  renderOptions?: CardRenderOptions;
 }
 
 const COMMON_GOOGLE_FONTS_LINK =
@@ -67,9 +78,17 @@ function escapeHtml(text: string): string {
  * 与 template.ts 中的同名函数不同，后者用于纯 SSR 输出，需要额外处理
  * hyperMinimal、onePageHero 等模板的特殊布局。
  */
-function generateLayoutAdjustmentScript(cardCount: number, bottomReservedPx: number): string {
+function generateLayoutAdjustmentScript(
+  cardCount: number,
+  bottomReservedPx: number,
+  canvasHeight: number
+): string {
   const titleConfig = getStandardTitleConfig(cardCount);
-  return `<script>${generateBottomReserveScript(bottomReservedPx)}${generateTitleFitScript(titleConfig)}${generateViewportFitScript()}</script>`;
+  const viewportFitScript = generateViewportFitScript().replace(
+    'Math.max(0, 1040 - reserve)',
+    `Math.max(0, ${Math.max(0, canvasHeight - 40)} - reserve)`
+  );
+  return `<script>${generateBottomReserveScript(bottomReservedPx)}${generateTitleFitScript(titleConfig)}${viewportFitScript}</script>`;
 }
 
 function buildHtmlDocument(options: {
@@ -78,6 +97,9 @@ function buildHtmlDocument(options: {
   needsTailwind: boolean;
   cardCount: number;
   bottomReservedPx: number;
+  canvasWidth: number;
+  canvasHeight: number;
+  overrideCss?: string;
 }): string {
   const tailwindScriptUrl = resolveAssetUrl('VITE_TAILWIND_SCRIPT_URL', DEFAULT_TAILWIND_SCRIPT_URL);
   const materialIconsUrl = resolveAssetUrl('VITE_MATERIAL_ICONS_URL', DEFAULT_MATERIAL_ICONS_URL);
@@ -95,7 +117,7 @@ function buildHtmlDocument(options: {
     <link href="${materialSymbolsUrl}" rel="stylesheet">
     <link href="${commonFontsUrl}" rel="stylesheet">
     <style>
-      html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; }
+      html, body { margin: 0; padding: 0; width: ${options.canvasWidth}px; height: ${options.canvasHeight}px; overflow: hidden; }
       body { background: transparent; }
       .material-symbols-rounded {
         font-family: 'Material Symbols Rounded' !important;
@@ -125,10 +147,11 @@ function buildHtmlDocument(options: {
         direction: ltr;
       }
     </style>
+    ${options.overrideCss ? `<style>${options.overrideCss}</style>` : ''}
   </head>
   <body>
     ${options.bodyInnerHtml}
-    ${generateLayoutAdjustmentScript(options.cardCount, options.bottomReservedPx)}
+    ${generateLayoutAdjustmentScript(options.cardCount, options.bottomReservedPx, options.canvasHeight)}
   </body>
 </html>
 `;
@@ -146,6 +169,15 @@ export async function generateDownloadableHtmlFromPreview(
   options: GeneratePreviewHtmlOptions
 ): Promise<string> {
   const { template, data, scale = 1, waitForLayoutMs = 220 } = options;
+  const resolvedOptions = resolveCardRenderOptions(options.renderOptions);
+  const canvasWidth = resolvedOptions.preset.width;
+  const canvasHeight = resolvedOptions.preset.height;
+  const effectiveData = applyRenderOptionsToContent(data, options.renderOptions);
+  const overrideCss = buildCanvasOverrideCss(resolvedOptions);
+  const pageBadgeText = resolvedOptions.showPageBadge
+    ? formatPageBadgeText(resolvedOptions.pageIndex, resolvedOptions.pageTotal)
+    : '';
+
   const parsedBottomReservedPx = Number(options.bottomReservedPx);
   const bottomReservedPx = Number.isFinite(parsedBottomReservedPx)
     ? Math.max(0, Math.round(parsedBottomReservedPx))
@@ -157,36 +189,58 @@ export async function generateDownloadableHtmlFromPreview(
   container.style.position = 'fixed';
   container.style.left = '-10000px';
   container.style.top = '0';
-  container.style.width = '1920px';
-  container.style.height = '1080px';
+  container.style.width = `${canvasWidth}px`;
+  container.style.height = `${canvasHeight}px`;
   container.style.overflow = 'hidden';
   container.style.pointerEvents = 'none';
   container.style.zIndex = '-1';
   container.setAttribute('data-export-preview', 'true');
+  container.setAttribute('data-p2v-canvas-root', 'true');
   document.body.appendChild(container);
 
-  const root = createRoot(container);
-  root.render(template.render(data, scale));
-
-  // Ensure React commit + layout effects + any internal timeouts have settled.
-  await nextFrame();
-  await delay(waitForLayoutMs);
-
-  if (document.fonts?.ready) {
-    await Promise.race([document.fonts.ready, delay(1500)]);
-    await delay(60);
+  let tempStyleEl: HTMLStyleElement | null = null;
+  if (overrideCss) {
+    tempStyleEl = document.createElement('style');
+    tempStyleEl.textContent = overrideCss;
+    document.head.appendChild(tempStyleEl);
   }
 
-  const bodyInnerHtml = container.innerHTML;
+  const root = createRoot(container);
+  let bodyInnerHtml = '';
+  try {
+    root.render(template.render(effectiveData, scale));
 
-  root.unmount();
-  container.remove();
+    // Ensure React commit + layout effects + any internal timeouts have settled.
+    await nextFrame();
+    await delay(waitForLayoutMs);
+
+    if (document.fonts?.ready) {
+      await Promise.race([document.fonts.ready, delay(1500)]);
+      await delay(60);
+    }
+
+    bodyInnerHtml = container.innerHTML;
+  } finally {
+    root.unmount();
+    container.remove();
+    tempStyleEl?.remove();
+  }
+
+  const badgeHtml = pageBadgeText
+    ? `<div class="p2v-page-badge">${escapeHtml(pageBadgeText)}</div>`
+    : '';
+  const wrappedBodyInnerHtml =
+    `<div data-p2v-canvas-root="true" style="position:relative;width:${canvasWidth}px;height:${canvasHeight}px;overflow:hidden;">` +
+    `${bodyInnerHtml}${badgeHtml}</div>`;
 
   return buildHtmlDocument({
-    title: data.mainTitle,
-    bodyInnerHtml,
+    title: effectiveData.mainTitle,
+    bodyInnerHtml: wrappedBodyInnerHtml,
     needsTailwind: !template.selfContainedCss,
-    cardCount: data.cards.length,
+    cardCount: effectiveData.cards.length,
     bottomReservedPx,
+    canvasWidth,
+    canvasHeight,
+    overrideCss,
   });
 }

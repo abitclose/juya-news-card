@@ -1,11 +1,17 @@
+import { Fragment, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { TemplateConfig } from '../templates/types';
 import type { GeneratedContent } from '../types';
 import { BOTTOM_RESERVED_PX } from './layout-calculator';
 import type { ExportFormat } from './global-settings';
+import {
+  type CardRenderOptions,
+  applyRenderOptionsToContent,
+  buildCanvasOverrideCss,
+  formatPageBadgeText,
+  resolveCardRenderOptions,
+} from './canvas-presets';
 
-const CANVAS_WIDTH = 1920;
-const CANVAS_HEIGHT = 1080;
 const DEFAULT_WAIT_FOR_LAYOUT_MS = 320;
 const DEFAULT_PIXEL_RATIO = 2;
 type SnapdomFn = typeof import('@zumer/snapdom')['snapdom'];
@@ -45,6 +51,10 @@ interface GeneratePreviewImageOptions {
    * If provided, capture this element directly to keep output identical to preview.
    */
   sourceElement?: HTMLElement | null;
+  /**
+   * Optional canvas preset, icon display mode, title visibility and page badge options.
+   */
+  renderOptions?: CardRenderOptions;
 }
 
 async function getSnapdom(): Promise<SnapdomFn> {
@@ -320,6 +330,15 @@ export async function generateImageFromPreview(
     sourceElement,
   } = options;
 
+  const resolvedOptions = resolveCardRenderOptions(options.renderOptions);
+  const canvasWidth = resolvedOptions.preset.width;
+  const canvasHeight = resolvedOptions.preset.height;
+  const effectiveData = applyRenderOptionsToContent(data, options.renderOptions);
+  const overrideCss = buildCanvasOverrideCss(resolvedOptions);
+  const pageBadgeText = resolvedOptions.showPageBadge
+    ? formatPageBadgeText(resolvedOptions.pageIndex, resolvedOptions.pageTotal)
+    : '';
+
   const pixelRatio = clampNumber(options.pixelRatio, DEFAULT_PIXEL_RATIO, 1, 4);
   const bottomReservedPx = Math.round(
     clampNumber(options.bottomReservedPx, BOTTOM_RESERVED_PX, 0, 1000)
@@ -344,8 +363,8 @@ export async function generateImageFromPreview(
     const rect = sourceElement.getBoundingClientRect();
     const measuredWidth = Math.max(1, rect.width);
     const measuredHeight = Math.max(1, rect.height);
-    const measuredScaleX = measuredWidth / CANVAS_WIDTH;
-    const measuredScaleY = measuredHeight / CANVAS_HEIGHT;
+    const measuredScaleX = measuredWidth / canvasWidth;
+    const measuredScaleY = measuredHeight / canvasHeight;
 
     // Prefer width-driven scale because preview containers may clip overflow vertically.
     const sceneScale = clampNumber(
@@ -354,8 +373,8 @@ export async function generateImageFromPreview(
       0.1,
       4
     );
-    width = Math.max(1, Math.round(CANVAS_WIDTH * sceneScale));
-    height = Math.max(1, Math.round(CANVAS_HEIGHT * sceneScale));
+    width = Math.max(1, Math.round(canvasWidth * sceneScale));
+    height = Math.max(1, Math.round(canvasHeight * sceneScale));
     renderScale = clampNumber(pixelRatio / sceneScale, pixelRatio, 1, 8);
     const measuredWidthRounded = Math.round(measuredWidth);
     const measuredHeightRounded = Math.round(measuredHeight);
@@ -370,16 +389,27 @@ export async function generateImageFromPreview(
     container.style.position = 'fixed';
     container.style.left = '-10000px';
     container.style.top = '0';
-    container.style.width = `${CANVAS_WIDTH}px`;
-    container.style.height = `${CANVAS_HEIGHT}px`;
+    container.style.width = `${canvasWidth}px`;
+    container.style.height = `${canvasHeight}px`;
     container.style.overflow = 'hidden';
     container.style.pointerEvents = 'none';
     container.style.zIndex = '-1';
     container.setAttribute('data-export-preview-image', 'true');
+    container.setAttribute('data-p2v-canvas-root', 'true');
     document.body.appendChild(container);
 
     const root = createRoot(container);
-    root.render(template.render(data, scale));
+    root.render(
+      createElement(
+        Fragment,
+        null,
+        template.render(effectiveData, scale),
+        overrideCss ? createElement('style', { key: 'p2v-override-css' }, overrideCss) : null,
+        pageBadgeText
+          ? createElement('div', { key: 'p2v-page-badge', className: 'p2v-page-badge' }, pageBadgeText)
+          : null,
+      )
+    );
 
     cleanup = () => {
       root.unmount();
@@ -396,9 +426,25 @@ export async function generateImageFromPreview(
     await ensureIconFontsReady();
     await waitForFinalLayoutSettle(waitForLayoutMs);
 
+    const mainContainer = container.querySelector<HTMLElement>('.main-container');
+    const wrapper = container.querySelector<HTMLElement>('.content-wrapper') || mainContainer;
+    if (wrapper) {
+      const maxH = Math.max(0, canvasHeight - 40 - bottomReservedPx);
+      const contentH = wrapper.scrollHeight;
+      if (contentH > maxH) {
+        const scaleVal = Math.max(0.6, maxH / contentH);
+        wrapper.style.transform = `scale(${scaleVal})`;
+        wrapper.dataset.p2vViewportFitScaled = 'true';
+      } else if (resolvedOptions.preset.isMobile && wrapper.style.transform) {
+        wrapper.style.transform = '';
+        delete wrapper.dataset.p2vViewportFitScaled;
+      }
+      await nextFrame();
+    }
+
     element = container;
-    width = CANVAS_WIDTH;
-    height = CANVAS_HEIGHT;
+    width = canvasWidth;
+    height = canvasHeight;
     renderScale = pixelRatio;
   }
 

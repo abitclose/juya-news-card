@@ -1,4 +1,5 @@
 import type { GeneratedContent } from '../types';
+import type { CardRenderOptions } from './canvas-presets';
 import {
   isCrossOriginApiAllowed,
   resolveBearerToken,
@@ -17,6 +18,7 @@ export interface RenderApiPngOptions {
   dpr?: RenderDpr;
   baseUrl?: string;
   timeoutMs?: number;
+  renderOptions?: CardRenderOptions;
 }
 
 function normalizeBaseUrl(url: string): string {
@@ -96,19 +98,24 @@ export async function generatePngBlobFromRenderApi(options: RenderApiPngOptions)
       headers.Authorization = `Bearer ${token}`;
     }
 
+    const payload: Record<string, unknown> = {
+      templateId: options.templateId,
+      mainTitle: options.data.mainTitle,
+      cards: options.data.cards.map(card => ({
+        title: typeof card.title === 'string' ? card.title : '',
+        desc: typeof card.desc === 'string' ? card.desc : '',
+        icon: typeof card.icon === 'string' ? card.icon : 'article',
+      })),
+      dpr,
+    };
+    if (options.renderOptions) {
+      payload.renderOptions = options.renderOptions;
+    }
+
     const response = await fetch(endpoint, {
       method: 'POST',
       headers,
-      body: JSON.stringify({
-        templateId: options.templateId,
-        mainTitle: options.data.mainTitle,
-        cards: options.data.cards.map(card => ({
-          title: typeof card.title === 'string' ? card.title : '',
-          desc: typeof card.desc === 'string' ? card.desc : '',
-          icon: typeof card.icon === 'string' ? card.icon : 'article',
-        })),
-        dpr,
-      }),
+      body: JSON.stringify(payload),
       signal: controller.signal,
     });
 

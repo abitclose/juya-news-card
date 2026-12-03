@@ -16,6 +16,18 @@ import {
   getStandardTitleConfig,
 } from './layout-calculator';
 import { readPublicEnv, readServerEnv } from './runtime-env';
+import {
+  type CardRenderOptions,
+  applyRenderOptionsToContent,
+  buildCanvasOverrideCss,
+  formatPageBadgeText,
+  resolveCardRenderOptions,
+} from './canvas-presets';
+
+export interface HtmlRenderOptions {
+  bottomReservedPx?: number;
+  renderOptions?: CardRenderOptions;
+}
 
 const DEFAULT_TAILWIND_SCRIPT_URL = 'https://cdn.tailwindcss.com';
 const DEFAULT_MATERIAL_ICONS_URL = 'https://fonts.googleapis.com/icon?family=Material+Icons';
@@ -81,9 +93,14 @@ function generateLayoutAdjustmentScript(
   cardCount: number,
   templateId: string,
   bottomReservedPx: number,
+  canvasHeight: number,
 ): string {
   const titleConfig = getStandardTitleConfig(cardCount);
   const layout = calculateStandardLayout(cardCount);
+  const viewportFitScript = generateViewportFitScript().replace(
+    'Math.max(0, 1040 - reserve)',
+    `Math.max(0, ${Math.max(0, canvasHeight - 40)} - reserve)`
+  );
 
   return `<script>(function() {
   function toArray(nodeList) {
@@ -267,7 +284,7 @@ function generateLayoutAdjustmentScript(
       ${layout.wrapperPaddingX ? `wrapper.style.paddingLeft = ${JSON.stringify(layout.wrapperPaddingX)}; wrapper.style.paddingRight = ${JSON.stringify(layout.wrapperPaddingX)};` : ''}
     }
   }
-})();${generateBottomReserveScript(bottomReservedPx)}${generateTitleFitScript(titleConfig)}${generateViewportFitScript()}</script>`;
+})();${generateBottomReserveScript(bottomReservedPx)}${generateTitleFitScript(titleConfig)}${viewportFitScript}</script>`;
 }
 
 /**
@@ -276,9 +293,7 @@ function generateLayoutAdjustmentScript(
 export function generateDownloadableHtml(
   data: GeneratedContent,
   templateId: string = defaultTemplateId,
-  options?: {
-    bottomReservedPx?: number;
-  },
+  options?: HtmlRenderOptions,
 ): string {
   const template = templateResolver?.(templateId);
   if (!template) {
@@ -293,9 +308,17 @@ export function generateDownloadableHtml(
     throw new Error(`Template render function missing: ${templateId}`);
   }
 
+  const resolvedOptions = resolveCardRenderOptions(options?.renderOptions);
+  const { width: canvasWidth, height: canvasHeight } = resolvedOptions.preset;
+  const effectiveData = applyRenderOptionsToContent(data, options?.renderOptions);
+  const overrideCss = buildCanvasOverrideCss(resolvedOptions);
+  const pageBadgeText = resolvedOptions.showPageBadge
+    ? formatPageBadgeText(resolvedOptions.pageIndex, resolvedOptions.pageTotal)
+    : '';
+
   let componentHtml: string;
   try {
-    componentHtml = renderToStaticMarkup(template.render(data, 1));
+    componentHtml = renderToStaticMarkup(template.render(effectiveData, 1));
   } catch (error) {
     console.error(`[SSR Error] Template ${templateId} render failed:`, error);
     throw new Error(`Template render failed: ${templateId}`, {
@@ -306,19 +329,30 @@ export function generateDownloadableHtml(
   const bottomReservedPx = Number.isFinite(parsedBottomReservedPx)
     ? Math.max(0, Math.round(parsedBottomReservedPx))
     : BOTTOM_RESERVED_PX;
-  const layoutScript = generateLayoutAdjustmentScript(data.cards.length, templateId, bottomReservedPx);
+  const layoutScript = generateLayoutAdjustmentScript(
+    effectiveData.cards.length,
+    templateId,
+    bottomReservedPx,
+    canvasHeight
+  );
   const needsTailwind = !template.selfContainedCss;
   const tailwindScriptUrl = escapeHtml(resolveTailwindScriptUrl());
   const materialIconsUrl = escapeHtml(resolveMaterialIconsUrl());
   const materialSymbolsUrl = escapeHtml(resolveMaterialSymbolsUrl());
   const commonGoogleFontsUrl = escapeHtml(resolveCommonGoogleFontsUrl());
+  const badgeHtml = pageBadgeText
+    ? `<div class="p2v-page-badge">${escapeHtml(pageBadgeText)}</div>`
+    : '';
+  const wrappedComponentHtml =
+    `<div data-p2v-canvas-root="true" style="position:relative;width:${canvasWidth}px;height:${canvasHeight}px;overflow:hidden;">` +
+    `${componentHtml}${badgeHtml}</div>`;
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(data.mainTitle)}</title>
+  <title>${escapeHtml(effectiveData.mainTitle)}</title>
   ${needsTailwind ? `<script src="${tailwindScriptUrl}"></script>` : ''}
   <link href="${materialIconsUrl}" rel="stylesheet">
   <link href="${materialSymbolsUrl}" rel="stylesheet">
@@ -326,7 +360,7 @@ export function generateDownloadableHtml(
   <style>
     /* 基础重置 */
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 1920px; height: 1080px; overflow: hidden; }
+    html, body { width: ${canvasWidth}px; height: ${canvasHeight}px; overflow: hidden; }
     body { background: transparent; }
     .material-symbols-rounded { font-family: 'Material Symbols Rounded' !important; font-weight: normal; font-style: normal; font-size: 24px; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; word-wrap: normal; direction: ltr; }
     /* 全局兜底：老主题缺失局部定义时，保证网格宽度与字号梯度可用 */
@@ -338,9 +372,10 @@ export function generateDownloadableHtml(
     .text-3-5xl { font-size: 2.0625rem; line-height: 1.3; }
     .text-2-5xl { font-size: 1.8125rem; line-height: 1.4; }
   </style>
+  ${overrideCss ? `<style>${overrideCss}</style>` : ''}
 </head>
 <body>
-  ${componentHtml}
+  ${wrappedComponentHtml}
   ${layoutScript}
 </body>
 </html>`;

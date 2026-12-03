@@ -1,10 +1,8 @@
 import type { GeneratedContent } from '../types';
 import { ensureTemplateResolverRegistered } from './runtime-resolver';
-import { generateDownloadableHtml } from '../utils/template';
+import { generateDownloadableHtml, type HtmlRenderOptions } from '../utils/template';
 
-type HtmlRenderOptions = {
-  bottomReservedPx?: number;
-};
+export type { HtmlRenderOptions };
 
 export function generateTemplateHtml(
   data: GeneratedContent,

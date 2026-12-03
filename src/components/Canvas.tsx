@@ -5,9 +5,13 @@ import { GeneratedContent } from '../types';
 import { TemplateConfig } from '../templates/types';
 import { BOTTOM_RESERVED_PX } from '../utils/layout-calculator';
 import { md3Colors } from '../theme/md3-theme';
-
-const CANVAS_WIDTH = 1920;
-const CANVAS_HEIGHT = 1080;
+import {
+  type CardRenderOptions,
+  applyRenderOptionsToContent,
+  buildCanvasOverrideCss,
+  formatPageBadgeText,
+  resolveCardRenderOptions,
+} from '../utils/canvas-presets';
 
 interface CanvasProps {
   data: GeneratedContent | null;
@@ -15,6 +19,7 @@ interface CanvasProps {
   scale: number;
   bottomReservedPx?: number;
   exportRef?: React.MutableRefObject<HTMLDivElement | null>;
+  renderOptions?: CardRenderOptions;
 }
 
 const Canvas: React.FC<CanvasProps> = ({
@@ -23,6 +28,7 @@ const Canvas: React.FC<CanvasProps> = ({
   scale,
   bottomReservedPx = BOTTOM_RESERVED_PX,
   exportRef,
+  renderOptions,
 }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const setHostRef = useCallback((node: HTMLDivElement | null) => {
@@ -31,6 +37,14 @@ const Canvas: React.FC<CanvasProps> = ({
       exportRef.current = node;
     }
   }, [exportRef]);
+
+  const resolvedOptions = resolveCardRenderOptions(renderOptions);
+  const { width: canvasWidth, height: canvasHeight, isMobile } = resolvedOptions.preset;
+  const effectiveData = data ? applyRenderOptionsToContent(data, renderOptions) : null;
+  const overrideCss = buildCanvasOverrideCss(resolvedOptions);
+  const pageBadgeText = resolvedOptions.showPageBadge
+    ? formatPageBadgeText(resolvedOptions.pageIndex, resolvedOptions.pageTotal)
+    : '';
 
   useLayoutEffect(() => {
     if (typeof window === 'undefined') return;
@@ -80,7 +94,7 @@ const Canvas: React.FC<CanvasProps> = ({
 
     const applyViewportFit = () => {
       const wrapper = host.querySelector<HTMLElement>('.content-wrapper') || target;
-      const maxH = Math.max(0, 1040 - reserve);
+      const maxH = Math.max(0, canvasHeight - 40 - reserve);
       const contentH = wrapper.scrollHeight;
       if (contentH > maxH) {
         const scaleVal = Math.max(0.6, maxH / contentH);
@@ -88,7 +102,7 @@ const Canvas: React.FC<CanvasProps> = ({
         wrapper.dataset.p2vViewportFitScaled = 'true';
         return;
       }
-      if (wrapper.dataset.p2vViewportFitScaled === 'true') {
+      if (wrapper.dataset.p2vViewportFitScaled === 'true' || (isMobile && wrapper.style.transform)) {
         wrapper.style.transform = '';
         delete wrapper.dataset.p2vViewportFitScaled;
       }
@@ -96,6 +110,7 @@ const Canvas: React.FC<CanvasProps> = ({
 
     applyViewportFit();
     const timer = window.setTimeout(applyViewportFit, 60);
+    const secondTimer = window.setTimeout(applyViewportFit, 260);
 
     try {
       if (typeof window.CustomEvent === 'function') {
@@ -109,18 +124,30 @@ const Canvas: React.FC<CanvasProps> = ({
 
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(secondTimer);
     };
-  }, [data, template.id, bottomReservedPx]);
+  }, [
+    data,
+    template.id,
+    bottomReservedPx,
+    canvasWidth,
+    canvasHeight,
+    isMobile,
+    resolvedOptions.iconMode,
+    resolvedOptions.showMainTitle,
+    resolvedOptions.showPageBadge,
+    resolvedOptions.cardNumberStart,
+  ]);
 
-  if (!data) {
+  if (!effectiveData) {
     if (exportRef) {
       exportRef.current = null;
     }
     return (
       <Box
         sx={{
-          width: CANVAS_WIDTH,
-          height: CANVAS_HEIGHT,
+          width: canvasWidth,
+          height: canvasHeight,
           transform: `scale(${scale})`,
           transformOrigin: 'top left',
           display: 'flex',
@@ -154,14 +181,28 @@ const Canvas: React.FC<CanvasProps> = ({
   return (
     <div
       ref={setHostRef}
+      data-p2v-canvas-root="true"
       style={{
-        width: `${CANVAS_WIDTH * scale}px`,
-        height: `${CANVAS_HEIGHT * scale}px`,
+        width: `${canvasWidth * scale}px`,
+        height: `${canvasHeight * scale}px`,
         overflow: 'hidden',
         position: 'relative',
       }}
     >
-      {template.render(data, scale)}
+      {template.render(effectiveData, scale)}
+      {overrideCss ? <style>{overrideCss}</style> : null}
+      {pageBadgeText ? (
+        <div
+          className="p2v-page-badge"
+          style={{
+            bottom: `${Math.round(32 * scale)}px`,
+            transform: `translateX(-50%) scale(${scale})`,
+            transformOrigin: 'bottom center',
+          }}
+        >
+          {pageBadgeText}
+        </div>
+      ) : null}
     </div>
   );
 };

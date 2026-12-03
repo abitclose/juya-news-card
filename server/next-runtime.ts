@@ -5,6 +5,12 @@ import type { GeneratedContent } from '../src/types';
 import { parseJsonToContent, parseMarkdownToContent } from '../src/utils/markdown-content';
 import { sanitizeDescHtml } from '../src/utils/desc-format';
 import { DEFAULT_SYSTEM_PROMPT } from '../src/services/llm-prompt';
+import {
+  CANVAS_PRESETS,
+  type CanvasPresetId,
+  type CardRenderOptions,
+  resolveCardRenderOptions,
+} from '../src/utils/canvas-presets';
 import { generateHtmlFromReactComponent } from './ssr-helper';
 import { maskApiKey, readPersistedSettings, writePersistedSettings } from './app-settings';
 
@@ -17,6 +23,7 @@ export type RenderRequestBody = {
   mainTitle: string;
   cards: RenderCard[];
   dpr?: 1 | 2;
+  renderOptions?: CardRenderOptions;
 };
 
 function readEnv(name: string): string {
@@ -322,8 +329,71 @@ export async function updateLlmSettings(input: UpdateLlmSettingsInput, authHeade
   });
 }
 
+function parseRenderOptions(raw: unknown): CardRenderOptions | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+
+  const obj = raw as Json;
+  const parsed: CardRenderOptions = {};
+
+  if (
+    typeof obj.presetId === 'string' &&
+    Object.prototype.hasOwnProperty.call(CANVAS_PRESETS, obj.presetId)
+  ) {
+    parsed.presetId = obj.presetId as CanvasPresetId;
+  }
+
+  if (
+    obj.iconMode === 'icon' ||
+    obj.iconMode === 'number-pad' ||
+    obj.iconMode === 'number'
+  ) {
+    parsed.iconMode = obj.iconMode;
+  }
+
+  if (typeof obj.showMainTitle === 'boolean') {
+    parsed.showMainTitle = obj.showMainTitle;
+  }
+
+  if (typeof obj.showPageBadge === 'boolean') {
+    parsed.showPageBadge = obj.showPageBadge;
+  }
+
+  if (
+    typeof obj.cardNumberStart === 'number' &&
+    Number.isInteger(obj.cardNumberStart) &&
+    obj.cardNumberStart >= 1
+  ) {
+    parsed.cardNumberStart = obj.cardNumberStart;
+  }
+
+  if (
+    typeof obj.pageIndex === 'number' &&
+    Number.isInteger(obj.pageIndex) &&
+    obj.pageIndex >= 1
+  ) {
+    parsed.pageIndex = obj.pageIndex;
+  }
+
+  if (
+    typeof obj.pageTotal === 'number' &&
+    Number.isInteger(obj.pageTotal) &&
+    obj.pageTotal >= 1
+  ) {
+    parsed.pageTotal = obj.pageTotal;
+  }
+
+  if (obj.slideKind === 'card' || obj.slideKind === 'cover') {
+    parsed.slideKind = obj.slideKind;
+  }
+
+  return Object.keys(parsed).length > 0 ? parsed : undefined;
+}
+
 function parseRenderRequest(body: Json): RenderRequestBody {
   const cardsRaw = Array.isArray(body.cards) ? body.cards : [];
+  const renderOptions = parseRenderOptions(body.renderOptions);
   return {
     templateId: String(body.templateId || '').trim(),
     mainTitle: String(body.mainTitle || '').trim(),
@@ -336,6 +406,7 @@ function parseRenderRequest(body: Json): RenderRequestBody {
       };
     }),
     dpr: body.dpr === 2 ? 2 : 1,
+    ...(renderOptions ? { renderOptions } : {}),
   };
 }
 
@@ -366,12 +437,16 @@ export async function renderPng(body: Json, authHeader: string | null): Promise<
     throw new Error(validationError);
   }
 
+  const resolvedRenderOptions = resolveCardRenderOptions(req.renderOptions);
+  const { width: viewportWidth, height: viewportHeight } = resolvedRenderOptions.preset;
+
   const html = generateHtmlFromReactComponent(
     {
       mainTitle: req.mainTitle,
       cards: req.cards.map(card => ({ ...card })),
     },
     req.templateId,
+    req.renderOptions ? { renderOptions: req.renderOptions } : undefined,
   );
 
   const browser = await chromium.launch({
@@ -385,7 +460,7 @@ export async function renderPng(body: Json, authHeader: string | null): Promise<
 
   try {
     const context = await browser.newContext({
-      viewport: { width: 1920, height: 1080 },
+      viewport: { width: viewportWidth, height: viewportHeight },
       deviceScaleFactor: req.dpr === 2 ? 2 : 1,
     });
     const page = await context.newPage();
@@ -399,7 +474,7 @@ export async function renderPng(body: Json, authHeader: string | null): Promise<
     await page.waitForTimeout(180);
     const png = await page.screenshot({
       type: 'png',
-      clip: { x: 0, y: 0, width: 1920, height: 1080 },
+      clip: { x: 0, y: 0, width: viewportWidth, height: viewportHeight },
     });
     await context.close();
     return Buffer.from(png);
