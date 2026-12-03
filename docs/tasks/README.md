@@ -9,6 +9,7 @@
 
 | 任务编号 | 方案文档 | 涉及模块 | 核心交付目标 | 状态 |
 | :--- | :--- | :--- | :--- | :--- |
+| **Task 004** | [`004-mobile-full-canvas-card-layout.md`](004-mobile-full-canvas-card-layout.md) | src/utils/canvas-presets.ts、src/components/Canvas.tsx、src/utils/export-preview-image.ts、src/utils/export-preview-html.ts、src/utils/template.ts、server/next-runtime.ts、src/App.tsx、tests/canvas-presets.test.ts | **交付目标 1（整屏即卡片 CSS 适配层 + 双边缘模式）**：在 `src/utils/canvas-presets.ts` 中新增 `MobileFrameMode = 'full-bleed' | 'framed'`（默认 `'full-bleed'` 纯满屏，可选 `'framed'` 36px 极薄模板原生底色微边），基于 174 模板真实共有 DOM 骨架（`> div:first-child`、`174/174 .content-wrapper`、`170/174 .card-zone`、`173/174 .card-item`、`174/174 h3`、`165/174 .js-desc`）将卡片本体纵向与横向撑满整屏，按手机阅读比例放大序号/图标（`64~72px`）、标题（`54~60px`）、正文（`38~42px`，行高 `1.7`），并预留小红书底部安全区（`132px`）且视觉重心微偏上；主标题开启时收敛为顶部轻量系列眉标（`28px`）。 | 待评审 (Ready for Review) |
 
 ---
 
