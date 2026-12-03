@@ -333,6 +333,7 @@ export async function generateImageFromPreview(
   const resolvedOptions = resolveCardRenderOptions(options.renderOptions);
   const canvasWidth = resolvedOptions.preset.width;
   const canvasHeight = resolvedOptions.preset.height;
+  const isMobile = resolvedOptions.preset.isMobile;
   const effectiveData = applyRenderOptionsToContent(data, options.renderOptions);
   const overrideCss = buildCanvasOverrideCss(resolvedOptions);
   const pageBadgeText = resolvedOptions.showPageBadge
@@ -344,7 +345,7 @@ export async function generateImageFromPreview(
     clampNumber(options.bottomReservedPx, BOTTOM_RESERVED_PX, 0, 1000)
   );
 
-  document.documentElement.dataset.p2vBottomReserved = String(bottomReservedPx);
+  document.documentElement.dataset.p2vBottomReserved = String(isMobile ? 0 : bottomReservedPx);
 
   let element: HTMLElement;
   let width: number;
@@ -429,15 +430,24 @@ export async function generateImageFromPreview(
     const mainContainer = container.querySelector<HTMLElement>('.main-container');
     const wrapper = container.querySelector<HTMLElement>('.content-wrapper') || mainContainer;
     if (wrapper) {
-      const maxH = Math.max(0, canvasHeight - 40 - bottomReservedPx);
       const contentH = wrapper.scrollHeight;
-      if (contentH > maxH) {
-        const scaleVal = Math.max(0.6, maxH / contentH);
-        wrapper.style.transform = `scale(${scaleVal})`;
-        wrapper.dataset.p2vViewportFitScaled = 'true';
-      } else if (resolvedOptions.preset.isMobile && wrapper.style.transform) {
-        wrapper.style.transform = '';
-        delete wrapper.dataset.p2vViewportFitScaled;
+      if (isMobile) {
+        const maxH = canvasHeight;
+        if (contentH > maxH + 4) {
+          const scaleVal = Math.max(0.6, maxH / contentH);
+          wrapper.style.transform = `scale(${scaleVal})`;
+          wrapper.dataset.p2vViewportFitScaled = 'true';
+        } else {
+          wrapper.style.transform = '';
+          delete wrapper.dataset.p2vViewportFitScaled;
+        }
+      } else {
+        const maxH = Math.max(0, canvasHeight - 40 - bottomReservedPx);
+        if (contentH > maxH) {
+          const scaleVal = Math.max(0.6, maxH / contentH);
+          wrapper.style.transform = `scale(${scaleVal})`;
+          wrapper.dataset.p2vViewportFitScaled = 'true';
+        }
       }
       await nextFrame();
     }

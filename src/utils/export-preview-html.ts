@@ -81,14 +81,20 @@ function escapeHtml(text: string): string {
 function generateLayoutAdjustmentScript(
   cardCount: number,
   bottomReservedPx: number,
-  canvasHeight: number
+  canvasHeight: number,
+  isMobile: boolean
 ): string {
   const titleConfig = getStandardTitleConfig(cardCount);
-  const viewportFitScript = generateViewportFitScript().replace(
-    'Math.max(0, 1040 - reserve)',
-    `Math.max(0, ${Math.max(0, canvasHeight - 40)} - reserve)`
-  );
-  return `<script>${generateBottomReserveScript(bottomReservedPx)}${generateTitleFitScript(titleConfig)}${viewportFitScript}</script>`;
+  const bottomReserveScript = isMobile ? '' : generateBottomReserveScript(bottomReservedPx);
+  const viewportFitScript = isMobile
+    ? generateViewportFitScript()
+        .replace('Math.max(0, 1040 - reserve)', String(canvasHeight))
+        .replace('if (contentH > maxH)', 'if (contentH > maxH + 4)')
+    : generateViewportFitScript().replace(
+        'Math.max(0, 1040 - reserve)',
+        `Math.max(0, ${Math.max(0, canvasHeight - 40)} - reserve)`
+      );
+  return `<script>${bottomReserveScript}${generateTitleFitScript(titleConfig)}${viewportFitScript}</script>`;
 }
 
 function buildHtmlDocument(options: {
@@ -99,6 +105,7 @@ function buildHtmlDocument(options: {
   bottomReservedPx: number;
   canvasWidth: number;
   canvasHeight: number;
+  isMobile: boolean;
   overrideCss?: string;
 }): string {
   const tailwindScriptUrl = resolveAssetUrl('VITE_TAILWIND_SCRIPT_URL', DEFAULT_TAILWIND_SCRIPT_URL);
@@ -151,7 +158,7 @@ function buildHtmlDocument(options: {
   </head>
   <body>
     ${options.bodyInnerHtml}
-    ${generateLayoutAdjustmentScript(options.cardCount, options.bottomReservedPx, options.canvasHeight)}
+    ${generateLayoutAdjustmentScript(options.cardCount, options.bottomReservedPx, options.canvasHeight, options.isMobile)}
   </body>
 </html>
 `;
@@ -172,6 +179,7 @@ export async function generateDownloadableHtmlFromPreview(
   const resolvedOptions = resolveCardRenderOptions(options.renderOptions);
   const canvasWidth = resolvedOptions.preset.width;
   const canvasHeight = resolvedOptions.preset.height;
+  const isMobile = resolvedOptions.preset.isMobile;
   const effectiveData = applyRenderOptionsToContent(data, options.renderOptions);
   const overrideCss = buildCanvasOverrideCss(resolvedOptions);
   const pageBadgeText = resolvedOptions.showPageBadge
@@ -183,7 +191,7 @@ export async function generateDownloadableHtmlFromPreview(
     ? Math.max(0, Math.round(parsedBottomReservedPx))
     : BOTTOM_RESERVED_PX;
 
-  document.documentElement.dataset.p2vBottomReserved = String(bottomReservedPx);
+  document.documentElement.dataset.p2vBottomReserved = String(isMobile ? 0 : bottomReservedPx);
 
   const container = document.createElement('div');
   container.style.position = 'fixed';
@@ -241,6 +249,7 @@ export async function generateDownloadableHtmlFromPreview(
     bottomReservedPx,
     canvasWidth,
     canvasHeight,
+    isMobile,
     overrideCss,
   });
 }

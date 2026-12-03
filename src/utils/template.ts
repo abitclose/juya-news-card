@@ -94,13 +94,19 @@ function generateLayoutAdjustmentScript(
   templateId: string,
   bottomReservedPx: number,
   canvasHeight: number,
+  isMobile: boolean,
 ): string {
   const titleConfig = getStandardTitleConfig(cardCount);
   const layout = calculateStandardLayout(cardCount);
-  const viewportFitScript = generateViewportFitScript().replace(
-    'Math.max(0, 1040 - reserve)',
-    `Math.max(0, ${Math.max(0, canvasHeight - 40)} - reserve)`
-  );
+  const bottomReserveScript = isMobile ? '' : generateBottomReserveScript(bottomReservedPx);
+  const viewportFitScript = isMobile
+    ? generateViewportFitScript()
+        .replace('Math.max(0, 1040 - reserve)', String(canvasHeight))
+        .replace('if (contentH > maxH)', 'if (contentH > maxH + 4)')
+    : generateViewportFitScript().replace(
+        'Math.max(0, 1040 - reserve)',
+        `Math.max(0, ${Math.max(0, canvasHeight - 40)} - reserve)`
+      );
 
   return `<script>(function() {
   function toArray(nodeList) {
@@ -284,7 +290,7 @@ function generateLayoutAdjustmentScript(
       ${layout.wrapperPaddingX ? `wrapper.style.paddingLeft = ${JSON.stringify(layout.wrapperPaddingX)}; wrapper.style.paddingRight = ${JSON.stringify(layout.wrapperPaddingX)};` : ''}
     }
   }
-})();${generateBottomReserveScript(bottomReservedPx)}${generateTitleFitScript(titleConfig)}${viewportFitScript}</script>`;
+})();${bottomReserveScript}${generateTitleFitScript(titleConfig)}${viewportFitScript}</script>`;
 }
 
 /**
@@ -309,7 +315,7 @@ export function generateDownloadableHtml(
   }
 
   const resolvedOptions = resolveCardRenderOptions(options?.renderOptions);
-  const { width: canvasWidth, height: canvasHeight } = resolvedOptions.preset;
+  const { width: canvasWidth, height: canvasHeight, isMobile } = resolvedOptions.preset;
   const effectiveData = applyRenderOptionsToContent(data, options?.renderOptions);
   const overrideCss = buildCanvasOverrideCss(resolvedOptions);
   const pageBadgeText = resolvedOptions.showPageBadge
@@ -333,7 +339,8 @@ export function generateDownloadableHtml(
     effectiveData.cards.length,
     templateId,
     bottomReservedPx,
-    canvasHeight
+    canvasHeight,
+    isMobile
   );
   const needsTailwind = !template.selfContainedCss;
   const tailwindScriptUrl = escapeHtml(resolveTailwindScriptUrl());

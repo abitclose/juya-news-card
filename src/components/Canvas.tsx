@@ -48,7 +48,7 @@ const Canvas: React.FC<CanvasProps> = ({
 
   useLayoutEffect(() => {
     if (typeof window === 'undefined') return;
-    document.documentElement.dataset.p2vBottomReserved = String(bottomReservedPx);
+    document.documentElement.dataset.p2vBottomReserved = String(isMobile ? 0 : bottomReservedPx);
     const host = hostRef.current;
     if (!host) return;
 
@@ -76,33 +76,55 @@ const Canvas: React.FC<CanvasProps> = ({
 
     if (!target) return;
     const reserve = Number.isFinite(bottomReservedPx) ? Math.max(0, bottomReservedPx) : BOTTOM_RESERVED_PX;
-    const previousReserve = Number.parseFloat(target.dataset.bottomReserved || '0');
-    let basePaddingBottom = Number.parseFloat(target.dataset.p2vBasePaddingBottom || '');
 
-    if (!Number.isFinite(basePaddingBottom)) {
-      const computedPaddingBottom = Number.parseFloat(window.getComputedStyle(target).paddingBottom) || 0;
-      basePaddingBottom = computedPaddingBottom - (Number.isFinite(previousReserve) ? previousReserve : 0);
-      if (!Number.isFinite(basePaddingBottom) || basePaddingBottom < 0) {
-        basePaddingBottom = computedPaddingBottom;
+    if (isMobile) {
+      if (target.dataset.bottomReserved !== undefined || target.dataset.p2vBasePaddingBottom !== undefined) {
+        target.style.paddingBottom = '';
+        delete target.dataset.p2vBasePaddingBottom;
+        delete target.dataset.bottomReserved;
       }
-    }
+    } else {
+      const previousReserve = Number.parseFloat(target.dataset.bottomReserved || '0');
+      let basePaddingBottom = Number.parseFloat(target.dataset.p2vBasePaddingBottom || '');
 
-    target.style.paddingBottom = `${basePaddingBottom + reserve}px`;
-    target.style.boxSizing = 'border-box';
-    target.dataset.p2vBasePaddingBottom = String(basePaddingBottom);
-    target.dataset.bottomReserved = String(reserve);
+      if (!Number.isFinite(basePaddingBottom)) {
+        const computedPaddingBottom = Number.parseFloat(window.getComputedStyle(target).paddingBottom) || 0;
+        basePaddingBottom = computedPaddingBottom - (Number.isFinite(previousReserve) ? previousReserve : 0);
+        if (!Number.isFinite(basePaddingBottom) || basePaddingBottom < 0) {
+          basePaddingBottom = computedPaddingBottom;
+        }
+      }
+
+      target.style.paddingBottom = `${basePaddingBottom + reserve}px`;
+      target.style.boxSizing = 'border-box';
+      target.dataset.p2vBasePaddingBottom = String(basePaddingBottom);
+      target.dataset.bottomReserved = String(reserve);
+    }
 
     const applyViewportFit = () => {
       const wrapper = host.querySelector<HTMLElement>('.content-wrapper') || target;
-      const maxH = Math.max(0, canvasHeight - 40 - reserve);
       const contentH = wrapper.scrollHeight;
+      if (isMobile) {
+        const maxH = canvasHeight;
+        if (contentH > maxH + 4) {
+          const scaleVal = Math.max(0.6, maxH / contentH);
+          wrapper.style.transform = `scale(${scaleVal})`;
+          wrapper.dataset.p2vViewportFitScaled = 'true';
+          return;
+        }
+        wrapper.style.transform = '';
+        delete wrapper.dataset.p2vViewportFitScaled;
+        return;
+      }
+
+      const maxH = Math.max(0, canvasHeight - 40 - reserve);
       if (contentH > maxH) {
         const scaleVal = Math.max(0.6, maxH / contentH);
         wrapper.style.transform = `scale(${scaleVal})`;
         wrapper.dataset.p2vViewportFitScaled = 'true';
         return;
       }
-      if (wrapper.dataset.p2vViewportFitScaled === 'true' || (isMobile && wrapper.style.transform)) {
+      if (wrapper.dataset.p2vViewportFitScaled === 'true') {
         wrapper.style.transform = '';
         delete wrapper.dataset.p2vViewportFitScaled;
       }
@@ -133,6 +155,7 @@ const Canvas: React.FC<CanvasProps> = ({
     canvasWidth,
     canvasHeight,
     isMobile,
+    resolvedOptions.mobileFrameMode,
     resolvedOptions.iconMode,
     resolvedOptions.showMainTitle,
     resolvedOptions.showPageBadge,

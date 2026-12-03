@@ -352,6 +352,10 @@ function parseRenderOptions(raw: unknown): CardRenderOptions | undefined {
     parsed.iconMode = obj.iconMode;
   }
 
+  if (obj.mobileFrameMode === 'full-bleed' || obj.mobileFrameMode === 'framed') {
+    parsed.mobileFrameMode = obj.mobileFrameMode;
+  }
+
   if (typeof obj.showMainTitle === 'boolean') {
     parsed.showMainTitle = obj.showMainTitle;
   }
