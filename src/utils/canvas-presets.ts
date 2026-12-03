@@ -1,0 +1,316 @@
+import type { GeneratedContent } from '../types';
+
+export type CanvasPresetId = 'pc-16-9' | 'xhs-3-4' | 'mobile-9-16' | 'square-1-1';
+export type IconDisplayMode = 'icon' | 'number-pad' | 'number';
+export type GalleryColumnsMode = 'auto' | 1 | 2 | 3;
+export type CanvasZoomPreset = 'fit' | 0.25 | 0.33 | 0.5 | 0.75 | 1;
+
+export const CANVAS_ZOOM_PRESETS: readonly CanvasZoomPreset[] = [
+  'fit',
+  0.25,
+  0.33,
+  0.5,
+  0.75,
+  1,
+];
+
+export const DEFAULT_MOBILE_ZOOM_PRESET: CanvasZoomPreset = 0.33;
+export const DEFAULT_PC_ZOOM_PRESET: CanvasZoomPreset = 'fit';
+
+export interface CanvasPreset {
+  id: CanvasPresetId;
+  label: string;
+  shortLabel: string;
+  ratioLabel: string;
+  width: number;
+  height: number;
+  isMobile: boolean;
+}
+
+export const DEFAULT_CANVAS_PRESET_ID: CanvasPresetId = 'pc-16-9';
+
+export const CANVAS_PRESETS: Record<CanvasPresetId, CanvasPreset> = {
+  'pc-16-9': {
+    id: 'pc-16-9',
+    label: 'PC 横版 16:9',
+    shortLabel: 'PC 16:9',
+    ratioLabel: '16:9',
+    width: 1920,
+    height: 1080,
+    isMobile: false,
+  },
+  'xhs-3-4': {
+    id: 'xhs-3-4',
+    label: '小红书 3:4',
+    shortLabel: '小红书 3:4',
+    ratioLabel: '3:4',
+    width: 1080,
+    height: 1440,
+    isMobile: true,
+  },
+  'mobile-9-16': {
+    id: 'mobile-9-16',
+    label: '微信竖屏 9:16',
+    shortLabel: '竖屏 9:16',
+    ratioLabel: '9:16',
+    width: 1080,
+    height: 1920,
+    isMobile: true,
+  },
+  'square-1-1': {
+    id: 'square-1-1',
+    label: '微信方图 1:1',
+    shortLabel: '方图 1:1',
+    ratioLabel: '1:1',
+    width: 1080,
+    height: 1080,
+    isMobile: true,
+  },
+};
+
+export const CANVAS_PRESET_LIST: CanvasPreset[] = [
+  CANVAS_PRESETS['pc-16-9'],
+  CANVAS_PRESETS['xhs-3-4'],
+  CANVAS_PRESETS['mobile-9-16'],
+  CANVAS_PRESETS['square-1-1'],
+];
+
+export interface CardRenderOptions {
+  presetId?: CanvasPresetId;
+  iconMode?: IconDisplayMode;
+  showMainTitle?: boolean;
+  showPageBadge?: boolean;
+  cardNumberStart?: number;
+  pageIndex?: number;
+  pageTotal?: number;
+  slideKind?: 'card' | 'cover';
+}
+
+export interface ResolvedCardRenderOptions {
+  preset: CanvasPreset;
+  iconMode: IconDisplayMode;
+  showMainTitle: boolean;
+  showPageBadge: boolean;
+  cardNumberStart: number;
+  pageIndex?: number;
+  pageTotal?: number;
+  slideKind: 'card' | 'cover';
+}
+
+export function resolveCanvasPreset(presetId?: unknown): CanvasPreset {
+  if (
+    typeof presetId === 'string' &&
+    Object.prototype.hasOwnProperty.call(CANVAS_PRESETS, presetId)
+  ) {
+    return CANVAS_PRESETS[presetId as CanvasPresetId];
+  }
+  return CANVAS_PRESETS[DEFAULT_CANVAS_PRESET_ID];
+}
+
+export function normalizeIconDisplayMode(mode?: unknown): IconDisplayMode {
+  if (mode === 'icon' || mode === 'number-pad' || mode === 'number') {
+    return mode;
+  }
+  return 'icon';
+}
+
+export function resolveCardRenderOptions(
+  options?: CardRenderOptions
+): ResolvedCardRenderOptions {
+  const preset = resolveCanvasPreset(options?.presetId);
+  const iconMode = normalizeIconDisplayMode(options?.iconMode);
+  const showMainTitle =
+    options?.showMainTitle !== undefined ? Boolean(options.showMainTitle) : true;
+  const showPageBadge =
+    options?.showPageBadge !== undefined ? Boolean(options.showPageBadge) : false;
+  const cardNumberStart =
+    typeof options?.cardNumberStart === 'number' &&
+    Number.isFinite(options.cardNumberStart)
+      ? Math.max(1, Math.floor(options.cardNumberStart))
+      : 1;
+  const pageIndex =
+    typeof options?.pageIndex === 'number' &&
+    Number.isInteger(options.pageIndex) &&
+    options.pageIndex >= 1
+      ? options.pageIndex
+      : undefined;
+  const pageTotal =
+    typeof options?.pageTotal === 'number' &&
+    Number.isInteger(options.pageTotal) &&
+    options.pageTotal >= 1
+      ? options.pageTotal
+      : undefined;
+  const slideKind: 'card' | 'cover' = options?.slideKind === 'cover' ? 'cover' : 'card';
+
+  return {
+    preset,
+    iconMode,
+    showMainTitle,
+    showPageBadge,
+    cardNumberStart,
+    pageIndex,
+    pageTotal,
+    slideKind,
+  };
+}
+
+export function formatCardNumber(
+  num: number,
+  mode: Exclude<IconDisplayMode, 'icon'>
+): string {
+  const normalized = Number.isFinite(num) ? Math.max(1, Math.floor(num)) : 1;
+  if (mode === 'number-pad') {
+    return String(normalized).padStart(2, '0');
+  }
+  return String(normalized);
+}
+
+export function formatPageBadgeText(pageIndex?: number, pageTotal?: number): string {
+  if (
+    typeof pageIndex !== 'number' ||
+    typeof pageTotal !== 'number' ||
+    !Number.isInteger(pageIndex) ||
+    !Number.isInteger(pageTotal) ||
+    pageIndex < 1 ||
+    pageTotal < 1
+  ) {
+    return '';
+  }
+  const padWidth = Math.max(2, String(pageTotal).length);
+  return `${String(pageIndex).padStart(padWidth, '0')} / ${String(pageTotal).padStart(padWidth, '0')}`;
+}
+
+export function applyRenderOptionsToContent(
+  data: GeneratedContent,
+  options?: CardRenderOptions
+): GeneratedContent {
+  const resolved = resolveCardRenderOptions(options);
+  if (resolved.iconMode === 'icon') {
+    return {
+      ...data,
+      cards: data.cards.map((card) => ({ ...card })),
+    };
+  }
+
+  const numberMode = resolved.iconMode;
+  return {
+    ...data,
+    cards: data.cards.map((card, index) => ({
+      ...card,
+      icon: formatCardNumber(resolved.cardNumberStart + index, numberMode),
+    })),
+  };
+}
+
+export function sanitizeExportFilenameSegment(
+  text: string,
+  fallback = 'card'
+): string {
+  const cleaned = String(text ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[-.\s]+|[-.\s]+$/g, '')
+    .slice(0, 36)
+    .replace(/[-.\s]+$/g, '');
+
+  return cleaned || fallback;
+}
+
+export function buildCanvasOverrideCss(
+  options: ResolvedCardRenderOptions,
+  scopeAttrSelector = '[data-p2v-canvas-root="true"]'
+): string {
+  const scope = scopeAttrSelector.trim() || '[data-p2v-canvas-root="true"]';
+  const rules: string[] = [];
+
+  if (options.iconMode !== 'icon') {
+    rules.push(
+      `${scope} .material-icons,\n${scope} .material-symbols-rounded {\n` +
+        `  font-family: "PingFang SC", "Inter", "Noto Sans SC", system-ui, -apple-system, sans-serif !important;\n` +
+        `  font-weight: 700 !important;\n` +
+        `  font-variant-numeric: tabular-nums !important;\n` +
+        `  letter-spacing: -0.02em !important;\n` +
+        `  font-variation-settings: normal !important;\n` +
+        `}`
+    );
+  }
+
+  if (!options.showMainTitle) {
+    rules.push(
+      `${scope} h1,\n${scope} .main-title,\n${scope} .title-effect {\n` +
+        `  display: none !important;\n` +
+        `}`
+    );
+  }
+
+  if (options.preset.isMobile) {
+    rules.push(
+      `${scope} > div:first-child {\n` +
+        `  width: ${options.preset.width}px !important;\n` +
+        `  height: ${options.preset.height}px !important;\n` +
+        `  max-width: none !important;\n` +
+        `  max-height: none !important;\n` +
+        `}`
+    );
+    rules.push(
+      `${scope} .main-container {\n` +
+        `  width: 100% !important;\n` +
+        `  height: 100% !important;\n` +
+        `  box-sizing: border-box !important;\n` +
+        `  padding: 72px 56px 96px !important;\n` +
+        `}`
+    );
+    rules.push(
+      `${scope} .content-wrapper {\n` +
+        `  width: 100% !important;\n` +
+        `  max-width: 968px !important;\n` +
+        `}`
+    );
+    rules.push(
+      `${scope} h1,\n${scope} .main-title,\n${scope} .title-effect {\n` +
+        `  white-space: normal !important;\n` +
+        `  text-align: center !important;\n` +
+        `  max-width: 100% !important;\n` +
+        `  word-break: break-word !important;\n` +
+        `}`
+    );
+    rules.push(
+      `${scope} .card-width-2col,\n${scope} .card-width-2col-wide,\n${scope} .card-width-3col,\n${scope} .card-width-4col,\n${scope} .card-item {\n` +
+        `  width: 100% !important;\n` +
+        `  max-width: 100% !important;\n` +
+        `  min-width: 0 !important;\n` +
+        `  flex: 1 1 100% !important;\n` +
+        `}`
+    );
+  }
+
+  if (options.preset.isMobile || options.showPageBadge) {
+    rules.push(
+      `${scope} .p2v-page-badge {\n` +
+        `  position: absolute;\n` +
+        `  left: 50%;\n` +
+        `  bottom: 32px;\n` +
+        `  transform: translateX(-50%);\n` +
+        `  z-index: 50;\n` +
+        `  padding: 8px 20px;\n` +
+        `  border-radius: 9999px;\n` +
+        `  background: rgba(15, 23, 42, 0.56);\n` +
+        `  color: #f8fafc;\n` +
+        `  border: 1px solid rgba(255, 255, 255, 0.22);\n` +
+        `  backdrop-filter: blur(8px);\n` +
+        `  font-family: "PingFang SC", "Inter", "Noto Sans SC", system-ui, -apple-system, sans-serif;\n` +
+        `  font-size: 22px;\n` +
+        `  font-weight: 600;\n` +
+        `  line-height: 1.2;\n` +
+        `  letter-spacing: 0.08em;\n` +
+        `  font-variant-numeric: tabular-nums;\n` +
+        `  pointer-events: none;\n` +
+        `  user-select: none;\n` +
+        `}`
+    );
+  }
+
+  return rules.join('\n');
+}
