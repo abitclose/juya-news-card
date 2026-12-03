@@ -1,75 +1,73 @@
 import { createTheme, ThemeOptions } from '@mui/material/styles';
 
 /**
- * Material Design 3 (MD3) 主题配置
- * 参考: https://m3.material.io/styles
- *
- * 颜色系统基于 Tonal Palette，色调值 0-100
- * Typography 使用 MD3 Type Scale: Display/Headline/Title/Body/Label
+ * WeChat Green Workbench 主题配置
+ * 保持向后兼容的导出命名 (md3Theme / md3Colors / md3TypeScale)
+ * 面向桌面端工作台的清爽、克制视觉系统
  */
 
-// MD3 色调值系统
+// 中性灰阶色调表 (兼容原有键位)
 const tones = {
   0: '#000000',
-  10: '#1D1B20',
-  20: '#322F35',
-  30: '#49454F',
-  40: '#605D66',
-  50: '#79747E',
-  60: '#938F99',
-  70: '#AEA9B4',
-  80: '#CAC4D0',
-  87: '#DDD9E1',
-  90: '#E6E0E9',
-  92: '#ECE6F0',
-  94: '#F3EFF5',
-  95: '#F5F2F7',
-  96: '#F7F2FA',
-  98: '#FEF7FF',
+  10: '#191919',
+  20: '#303133',
+  30: '#4E5969',
+  40: '#606266',
+  50: '#86909C',
+  60: '#909399',
+  70: '#B0B4BC',
+  80: '#C0C4CC',
+  87: '#DCDFE6',
+  90: '#E5E7EB',
+  92: '#EAECEF',
+  94: '#F2F3F5',
+  95: '#F5F6F7',
+  96: '#F7F8FA',
+  98: '#FAFAFB',
   100: '#FFFFFF',
 };
 
-// MD3 Primary 蓝色系调色板 (Google Blue inspired)
+// Primary 微信绿主色板
 const primaryPalette = {
-  main: '#1A73E8',       // Tone 40 equivalent
-  light: '#4285F4',      // Tone 50
-  dark: '#0B57D0',       // Tone 30
+  main: '#07C160',
+  light: '#2AD17B',
+  dark: '#06AD56',
   contrastText: '#FFFFFF',
-  container: '#D3E3FD',  // Primary Container
-  onContainer: '#041E49', // On Primary Container
+  container: '#E7F8EE',
+  onContainer: '#04783A',
 };
 
-// MD3 Secondary 中性灰调色板
+// Secondary 中性石板灰调色板
 const secondaryPalette = {
-  main: '#5F6368',
-  light: '#80868B',
-  dark: '#3C4043',
+  main: '#606266',
+  light: '#909399',
+  dark: '#303133',
   contrastText: '#FFFFFF',
-  container: '#E8EAED',
-  onContainer: '#1F1F1F',
+  container: '#F2F3F5',
+  onContainer: '#191919',
 };
 
-// MD3 Surface 颜色系统
+// Surface 工作台表面颜色系统 (保持全部既有属性名兼容)
 const surfacePalette = {
   // 基础表面色
-  surface: '#FEF7FF',              // Tone 98 - 主背景
-  onSurface: '#1D1B20',            // Tone 10 - 主文字
-  onSurfaceVariant: '#49454F',     // Tone 30 - 次要文字
+  surface: '#F5F6F7',
+  onSurface: '#191919',
+  onSurfaceVariant: '#606266',
 
   // 表面变体
-  surfaceDim: '#DED8E1',           // Tone 87 - 暗表面
-  surfaceBright: '#FEF7FF',        // Tone 98 - 亮表面
+  surfaceDim: '#EAECEF',
+  surfaceBright: '#FFFFFF',
 
-  // 容器层次 (从小到大)
-  surfaceContainerLowest: '#FFFFFF', // Tone 100
-  surfaceContainerLow: '#F7F2FA',    // Tone 96
-  surfaceContainer: '#F3EFF5',       // Tone 94 - 标准容器
-  surfaceContainerHigh: '#ECE6F0',   // Tone 92
-  surfaceContainerHighest: '#E6E0E9', // Tone 90
+  // 容器层次
+  surfaceContainerLowest: '#FFFFFF',
+  surfaceContainerLow: '#FFFFFF',
+  surfaceContainer: '#F7F8FA',
+  surfaceContainerHigh: '#F2F3F5',
+  surfaceContainerHighest: '#EAECEF',
 
-  // 轮廓
-  outline: '#79747E',              // Tone 50
-  outlineVariant: '#CAC4D0',       // Tone 80
+  // 轮廓与分割线
+  outline: '#DCDFE6',
+  outlineVariant: '#E5E7EB',
 };
 
 const md3LightThemeOptions: ThemeOptions = {
@@ -78,22 +76,22 @@ const md3LightThemeOptions: ThemeOptions = {
     primary: primaryPalette,
     secondary: secondaryPalette,
     error: {
-      main: '#B3261E',
-      light: '#F9DEDC',
-      dark: '#8C1D18',
+      main: '#FA5151',
+      light: '#FEF0F0',
+      dark: '#D93636',
       contrastText: '#FFFFFF',
     },
     success: {
-      main: '#1E8E3E',
-      light: '#CEEAD6',
-      dark: '#137333',
+      main: '#07C160',
+      light: '#E7F8EE',
+      dark: '#06AD56',
       contrastText: '#FFFFFF',
     },
     warning: {
-      main: '#F9AB00',
-      light: '#FEF7E0',
-      dark: '#B06000',
-      contrastText: '#3E2723',
+      main: '#FA9D3B',
+      light: '#FFF7E8',
+      dark: '#D47B1E',
+      contrastText: '#191919',
     },
     background: {
       default: surfacePalette.surface,
@@ -107,127 +105,107 @@ const md3LightThemeOptions: ThemeOptions = {
     divider: surfacePalette.outlineVariant,
     action: {
       active: surfacePalette.onSurfaceVariant,
-      hover: 'rgba(26, 115, 232, 0.08)',
-      selected: 'rgba(26, 115, 232, 0.12)',
+      hover: 'rgba(7, 193, 96, 0.08)',
+      selected: 'rgba(7, 193, 96, 0.12)',
       disabled: 'rgba(0, 0, 0, 0.26)',
-      disabledBackground: 'rgba(0, 0, 0, 0.12)',
+      disabledBackground: 'rgba(0, 0, 0, 0.08)',
     },
   },
   typography: {
-    // MD3 使用 Roboto 字体族
-    fontFamily: '"Roboto", "Noto Sans SC", system-ui, sans-serif',
+    fontFamily:
+      '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", "Noto Sans SC", system-ui, -apple-system, sans-serif',
 
-    // === MD3 Display Scale ===
     h1: {
-      fontSize: 57,
-      fontWeight: 400,
-      lineHeight: 1.12,
-      letterSpacing: '-0.25px',
-    }, // Display Large
-
-    h2: {
-      fontSize: 45,
-      fontWeight: 400,
-      lineHeight: 1.16,
-      letterSpacing: 0,
-    }, // Display Medium
-
-    h3: {
       fontSize: 36,
-      fontWeight: 400,
-      lineHeight: 1.22,
-      letterSpacing: 0,
-    }, // Display Small
-
-    // === MD3 Headline Scale ===
-    h4: {
-      fontSize: 32,
-      fontWeight: 400,
+      fontWeight: 600,
+      lineHeight: 1.2,
+      letterSpacing: '-0.25px',
+    },
+    h2: {
+      fontSize: 30,
+      fontWeight: 600,
       lineHeight: 1.25,
       letterSpacing: 0,
-    }, // Headline Large
-
-    h5: {
-      fontSize: 28,
-      fontWeight: 400,
-      lineHeight: 1.29,
-      letterSpacing: 0,
-    }, // Headline Medium
-
-    h6: {
+    },
+    h3: {
       fontSize: 24,
-      fontWeight: 400,
-      lineHeight: 1.33,
+      fontWeight: 600,
+      lineHeight: 1.3,
       letterSpacing: 0,
-    }, // Headline Small
-
-    // === MD3 Title Scale ===
+    },
+    h4: {
+      fontSize: 20,
+      fontWeight: 600,
+      lineHeight: 1.35,
+      letterSpacing: 0,
+    },
+    h5: {
+      fontSize: 18,
+      fontWeight: 600,
+      lineHeight: 1.4,
+      letterSpacing: 0,
+    },
+    h6: {
+      fontSize: 16,
+      fontWeight: 600,
+      lineHeight: 1.4,
+      letterSpacing: 0,
+    },
     subtitle1: {
-      fontSize: 22,
-      fontWeight: 400,
-      lineHeight: 1.27,
+      fontSize: 15,
+      fontWeight: 600,
+      lineHeight: 1.45,
       letterSpacing: 0,
-    }, // Title Large
-
+    },
     subtitle2: {
-      fontSize: 16,
+      fontSize: 14,
       fontWeight: 500,
-      lineHeight: 1.5,
-      letterSpacing: '0.15px',
-    }, // Title Medium
-
-    // === MD3 Body Scale ===
+      lineHeight: 1.45,
+      letterSpacing: '0.1px',
+    },
     body1: {
-      fontSize: 16,
-      fontWeight: 400,
-      lineHeight: 1.5,
-      letterSpacing: '0.5px',
-    }, // Body Large
-
-    body2: {
       fontSize: 14,
       fontWeight: 400,
-      lineHeight: 1.43,
-      letterSpacing: '0.25px',
-    }, // Body Medium
-
-    // === MD3 Label Scale ===
+      lineHeight: 1.5,
+      letterSpacing: 0,
+    },
+    body2: {
+      fontSize: 13,
+      fontWeight: 400,
+      lineHeight: 1.45,
+      letterSpacing: 0,
+    },
     button: {
       fontSize: 14,
       fontWeight: 500,
-      lineHeight: 1.43,
+      lineHeight: 1.4,
       letterSpacing: '0.1px',
       textTransform: 'none',
-    }, // Label Large
-
+    },
     caption: {
       fontSize: 12,
-      fontWeight: 500,
-      lineHeight: 1.33,
-      letterSpacing: '0.5px',
-    }, // Label Medium
-
+      fontWeight: 400,
+      lineHeight: 1.35,
+      letterSpacing: '0.2px',
+    },
     overline: {
       fontSize: 11,
       fontWeight: 500,
-      lineHeight: 1.45,
-      letterSpacing: '0.5px',
+      lineHeight: 1.4,
+      letterSpacing: '0.4px',
       textTransform: 'uppercase',
-    }, // Label Small
+    },
   },
   shape: {
-    // MD3 圆角系统
-    borderRadius: 16,
+    borderRadius: 8,
   },
   shadows: [
-    // MD3 使用 Tone-based elevation 而非阴影
-    // 这里保留最小阴影用于特殊情况
     'none',
-    '0 1px 2px rgba(0,0,0,0.3), 0 1px 3px 1px rgba(0,0,0,0.15)',
-    '0 1px 2px rgba(0,0,0,0.3), 0 2px 6px 2px rgba(0,0,0,0.15)',
-    '0 4px 4px rgba(0,0,0,0.3), 0 1px 3px 1px rgba(0,0,0,0.15)',
-    '0 6px 6px rgba(0,0,0,0.3), 0 1px 3px 1px rgba(0,0,0,0.15)',
-    '0 8px 8px rgba(0,0,0,0.3), 0 1px 3px 1px rgba(0,0,0,0.15)',
+    '0 1px 2px rgba(0, 0, 0, 0.04)',
+    '0 2px 6px rgba(0, 0, 0, 0.06)',
+    '0 4px 12px rgba(0, 0, 0, 0.08)',
+    '0 8px 20px rgba(0, 0, 0, 0.1)',
+    '0 12px 28px rgba(0, 0, 0, 0.12)',
     ...Array(19).fill('none'),
   ] as unknown as ThemeOptions['shadows'],
   components: {
@@ -267,39 +245,41 @@ const md3LightThemeOptions: ThemeOptions = {
           fontSize: '1.8125rem',
           lineHeight: 1.4,
         },
-        // MD3 Focus Ring 样式
         ':focus-visible': {
           outline: `2px solid ${primaryPalette.main}`,
           outlineOffset: '2px',
         },
       },
     },
-    // === MD3 Button 组件 ===
+    // === Button 组件 ===
     MuiButton: {
       styleOverrides: {
         root: {
-          // MD3 Filled Button
-          borderRadius: 20,
-          padding: '10px 24px',
-          minHeight: 40,
+          borderRadius: 6,
+          padding: '6px 16px',
+          minHeight: 34,
           fontWeight: 500,
           fontSize: 14,
           letterSpacing: '0.1px',
           textTransform: 'none',
           boxShadow: 'none',
-          transition: 'background-color 0.2s, transform 0.1s',
-          '&:active': {
-            transform: 'scale(0.98)',
-          },
+          transition: 'background-color 0.18s, border-color 0.18s, color 0.18s',
+        },
+        sizeSmall: {
+          minHeight: 28,
+          padding: '4px 12px',
+          fontSize: 13,
         },
         contained: {
           backgroundColor: primaryPalette.main,
+          color: '#FFFFFF',
+          boxShadow: 'none',
           '&:hover': {
             backgroundColor: primaryPalette.dark,
             boxShadow: 'none',
           },
           '&:active': {
-            backgroundColor: '#0842A0',
+            backgroundColor: '#059A4C',
           },
         },
         containedPrimary: {
@@ -308,26 +288,29 @@ const md3LightThemeOptions: ThemeOptions = {
           '&:hover': {
             backgroundColor: primaryPalette.dark,
           },
+          '&:active': {
+            backgroundColor: '#059A4C',
+          },
         },
         outlined: {
-          // MD3 Outlined Button
-          borderRadius: 20,
+          borderRadius: 6,
           borderWidth: 1,
-          borderColor: surfacePalette.outline,
-          color: primaryPalette.main,
+          backgroundColor: '#FFFFFF',
+          borderColor: '#DCDFE6',
+          color: '#191919',
           '&:hover': {
             borderWidth: 1,
-            borderColor: surfacePalette.outline,
-            backgroundColor: 'rgba(26, 115, 232, 0.08)',
+            borderColor: '#07C160',
+            backgroundColor: '#E7F8EE',
+            color: '#04783A',
           },
         },
         text: {
-          // MD3 Text Button
-          borderRadius: 20,
-          padding: '10px 12px',
+          borderRadius: 6,
+          padding: '6px 12px',
           color: primaryPalette.main,
           '&:hover': {
-            backgroundColor: 'rgba(26, 115, 232, 0.08)',
+            backgroundColor: 'rgba(7, 193, 96, 0.08)',
           },
         },
       },
@@ -335,87 +318,154 @@ const md3LightThemeOptions: ThemeOptions = {
         disableElevation: true,
       },
     },
-    // === MD3 FAB 组件 ===
+    // === FAB 组件 ===
     MuiFab: {
       styleOverrides: {
         root: {
-          // MD3 FAB (Low emphasis)
-          borderRadius: 16,
-          boxShadow: 'none',
+          borderRadius: 12,
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
           textTransform: 'none',
         },
         primary: {
-          backgroundColor: surfacePalette.surfaceContainerHigh,
-          color: primaryPalette.main,
+          backgroundColor: primaryPalette.main,
+          color: '#FFFFFF',
           '&:hover': {
-            backgroundColor: surfacePalette.surfaceContainerHighest,
-            boxShadow: '0 1px 2px rgba(0,0,0,0.3), 0 1px 3px 1px rgba(0,0,0,0.15)',
+            backgroundColor: primaryPalette.dark,
+            boxShadow: '0 4px 12px rgba(7, 193, 96, 0.24)',
           },
         },
       },
     },
-    // === MD3 TextField 组件 ===
-    MuiTextField: {
+    // === OutlinedInput 组件 ===
+    MuiOutlinedInput: {
       styleOverrides: {
         root: {
-          '& .MuiOutlinedInput-root': {
-            // MD3 Filled TextField 样式
-            borderRadius: 4,
-            borderTopLeftRadius: 4,
-            borderTopRightRadius: 4,
-            backgroundColor: surfacePalette.surfaceContainerHighest,
-            transition: 'background-color 0.2s, border-bottom-color 0.2s',
-            '&:hover': {
-              backgroundColor: tones[87],
-            },
-            '&.Mui-focused': {
-              backgroundColor: surfacePalette.surfaceContainerHighest,
-            },
-          },
+          borderRadius: 6,
+          backgroundColor: '#FFFFFF',
+          transition: 'border-color 0.18s, box-shadow 0.18s, background-color 0.18s',
           '& .MuiOutlinedInput-notchedOutline': {
-            border: 'none',
-            borderBottom: `1px solid ${surfacePalette.onSurfaceVariant}`,
-            borderRadius: 0,
+            borderColor: '#DCDFE6',
+            borderWidth: 1,
           },
           '&:hover .MuiOutlinedInput-notchedOutline': {
-            borderBottom: `2px solid ${surfacePalette.onSurface}`,
+            borderColor: '#C0C4CC',
           },
-          '& .Mui-focused .MuiOutlinedInput-notchedOutline': {
-            borderBottom: `2px solid ${primaryPalette.main}`,
-          },
-          '& .MuiInputBase-input': {
-            padding: '16px',
-            fontSize: 16,
-            '&::placeholder': {
-              color: surfacePalette.onSurfaceVariant,
-              opacity: 0.6,
+          '&.Mui-focused': {
+            boxShadow: '0 0 0 2px rgba(7, 193, 96, 0.12)',
+            '& .MuiOutlinedInput-notchedOutline': {
+              borderColor: '#07C160',
+              borderWidth: 1,
             },
           },
-          '& .MuiInputLabel-root': {
-            transform: 'translate(16px, 16px) scale(1)',
-            color: surfacePalette.onSurfaceVariant,
+          '&.Mui-error': {
+            '& .MuiOutlinedInput-notchedOutline': {
+              borderColor: '#FA5151',
+            },
             '&.Mui-focused': {
-              color: primaryPalette.main,
-            },
-            '&.MuiInputLabel-shrink': {
-              transform: 'translate(16px, -9px) scale(0.75)',
-              color: surfacePalette.onSurfaceVariant,
+              boxShadow: '0 0 0 2px rgba(250, 81, 81, 0.12)',
             },
           },
-          '& .MuiInputLabel-shrink': {
-            transform: 'translate(16px, -9px) scale(0.75)',
+          '&.Mui-readOnly, &:has(input[readonly]), &:has(textarea[readonly])': {
+            backgroundColor: '#F7F8FA',
+            color: '#606266',
+            '& .MuiInputBase-input': {
+              color: '#606266',
+            },
+            '&:hover .MuiOutlinedInput-notchedOutline': {
+              borderColor: '#DCDFE6',
+            },
+          },
+          '&.Mui-disabled': {
+            backgroundColor: '#F7F8FA',
+            color: '#909399',
+          },
+        },
+        input: {
+          fontSize: 14,
+          '&::placeholder': {
+            color: '#909399',
+            opacity: 1,
           },
         },
       },
     },
-    // === MD3 Chip 组件 ===
+    // === TextField 组件 ===
+    MuiTextField: {
+      defaultProps: {
+        variant: 'outlined',
+      },
+    },
+    // === InputLabel 组件 ===
+    MuiInputLabel: {
+      styleOverrides: {
+        root: {
+          color: '#606266',
+          fontSize: 14,
+          '&.Mui-focused': {
+            color: '#07C160',
+          },
+          '&.Mui-error': {
+            color: '#FA5151',
+          },
+        },
+      },
+    },
+    // === Select 组件 ===
+    MuiSelect: {
+      styleOverrides: {
+        select: {
+          borderRadius: 6,
+          '&:focus': {
+            borderRadius: 6,
+            backgroundColor: 'transparent',
+          },
+        },
+      },
+    },
+    // === Switch 组件 ===
+    MuiSwitch: {
+      styleOverrides: {
+        root: {
+          width: 40,
+          height: 22,
+          padding: 0,
+        },
+        switchBase: {
+          padding: 2,
+          '&.Mui-checked': {
+            transform: 'translateX(18px)',
+            color: '#FFFFFF',
+            '& + .MuiSwitch-track': {
+              backgroundColor: '#07C160',
+              opacity: 1,
+              border: 0,
+            },
+          },
+          '&.Mui-disabled + .MuiSwitch-track': {
+            opacity: 0.5,
+          },
+        },
+        thumb: {
+          width: 18,
+          height: 18,
+          backgroundColor: '#FFFFFF',
+          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.2)',
+        },
+        track: {
+          borderRadius: 11,
+          backgroundColor: '#DCDFE6',
+          opacity: 1,
+          transition: 'background-color 0.2s',
+        },
+      },
+    },
+    // === Chip 组件 ===
     MuiChip: {
       styleOverrides: {
         root: {
-          // MD3 Input Chip / Filter Chip
-          borderRadius: 8,
-          height: 32,
-          fontSize: 14,
+          borderRadius: 6,
+          height: 28,
+          fontSize: 13,
           fontWeight: 500,
           letterSpacing: '0.1px',
         },
@@ -429,9 +479,10 @@ const md3LightThemeOptions: ThemeOptions = {
         outlined: {
           borderColor: surfacePalette.outline,
           color: surfacePalette.onSurface,
+          backgroundColor: '#FFFFFF',
           '&:hover': {
             backgroundColor: surfacePalette.surfaceContainer,
-            borderColor: surfacePalette.outline,
+            borderColor: '#C0C4CC',
           },
         },
         clickable: {
@@ -443,20 +494,20 @@ const md3LightThemeOptions: ThemeOptions = {
           backgroundColor: primaryPalette.container,
           color: primaryPalette.onContainer,
           '&:hover': {
-            backgroundColor: '#B8D4FC',
+            backgroundColor: '#D1F2DF',
           },
         },
         sizeSmall: {
-          height: 28,
+          height: 24,
           fontSize: 12,
-          borderRadius: 8,
+          borderRadius: 6,
         },
         label: {
           padding: '0 8px',
         },
       },
     },
-    // === MD3 Paper 组件 ===
+    // === Paper 组件 ===
     MuiPaper: {
       styleOverrides: {
         root: {
@@ -464,55 +515,63 @@ const md3LightThemeOptions: ThemeOptions = {
           backgroundColor: surfacePalette.surfaceContainerLow,
         },
         elevation1: {
-          // MD3 使用 Surface Container 替代阴影
-          backgroundColor: surfacePalette.surfaceContainer,
-          boxShadow: 'none',
+          backgroundColor: '#FFFFFF',
+          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
         },
         elevation2: {
-          backgroundColor: surfacePalette.surfaceContainerHigh,
-          boxShadow: 'none',
+          backgroundColor: '#FFFFFF',
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
         },
         elevation3: {
-          backgroundColor: surfacePalette.surfaceContainerHighest,
-          boxShadow: 'none',
+          backgroundColor: '#FFFFFF',
+          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.08)',
         },
       },
     },
-    // === MD3 ListItem 组件 ===
+    // === ListItemButton 组件 ===
     MuiListItemButton: {
       styleOverrides: {
         root: {
-          // MD3 List Item
-          borderRadius: 28,
-          margin: '2px 12px',
-          padding: '12px 16px',
-          minHeight: 56,
+          borderRadius: 8,
+          margin: '2px 8px',
+          padding: '8px 12px',
+          minHeight: 40,
           '&.Mui-selected': {
-            backgroundColor: primaryPalette.container,
-            color: primaryPalette.onContainer,
+            backgroundColor: '#E7F8EE',
+            color: '#04783A',
             '&:hover': {
-              backgroundColor: '#B8D4FC',
+              backgroundColor: '#D1F2DF',
             },
             '& .MuiListItemIcon-root': {
               color: primaryPalette.main,
             },
           },
           '&:hover': {
-            backgroundColor: surfacePalette.surfaceContainerHigh,
+            backgroundColor: '#F5F6F7',
           },
         },
       },
     },
-    // === MD3 Drawer 组件 ===
+    // === Dialog 组件 ===
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          borderRadius: 12,
+          backgroundColor: '#FFFFFF',
+          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.04)',
+        },
+      },
+    },
+    // === Drawer 组件 ===
     MuiDrawer: {
       styleOverrides: {
         paper: {
           borderRight: 'none',
-          backgroundColor: surfacePalette.surfaceContainerLow,
+          backgroundColor: '#FFFFFF',
         },
       },
     },
-    // === MD3 Divider 组件 ===
+    // === Divider 组件 ===
     MuiDivider: {
       styleOverrides: {
         root: {
@@ -521,67 +580,71 @@ const md3LightThemeOptions: ThemeOptions = {
         },
       },
     },
-    // === MD3 IconButton 组件 ===
+    // === IconButton 组件 ===
     MuiIconButton: {
       styleOverrides: {
         root: {
-          borderRadius: 20,
-          padding: 8,
-          transition: 'background-color 0.2s',
+          borderRadius: 8,
+          padding: 6,
+          transition: 'background-color 0.18s',
           '&:hover': {
             backgroundColor: surfacePalette.surfaceContainerHigh,
           },
         },
         sizeSmall: {
           padding: 4,
-          borderRadius: 14,
+          borderRadius: 6,
         },
       },
     },
-    // === MD3 Tooltip 组件 ===
+    // === Tooltip 组件 ===
     MuiTooltip: {
       styleOverrides: {
         tooltip: {
-          backgroundColor: tones[30],
+          backgroundColor: '#191919',
           color: '#FFFFFF',
-          borderRadius: 4,
+          borderRadius: 6,
           fontSize: 12,
-          padding: '8px 12px',
+          padding: '6px 10px',
           fontWeight: 500,
         },
         arrow: {
-          color: tones[30],
+          color: '#191919',
         },
       },
     },
-    // === MD3 AppBar 组件 ===
+    // === AppBar 组件 ===
     MuiAppBar: {
       styleOverrides: {
         root: {
-          backgroundColor: surfacePalette.surface,
+          backgroundColor: '#FFFFFF',
           color: surfacePalette.onSurface,
           boxShadow: 'none',
           borderBottom: `1px solid ${surfacePalette.outlineVariant}`,
         },
       },
     },
-    // === MD3 Card 组件 ===
+    // === Card 组件 ===
     MuiCard: {
       styleOverrides: {
         root: {
-          borderRadius: 12,
-          backgroundColor: surfacePalette.surfaceContainerLow,
+          borderRadius: 8,
+          backgroundColor: '#FFFFFF',
           boxShadow: 'none',
           border: `1px solid ${surfacePalette.outlineVariant}`,
         },
       },
     },
-    // === MD3 Tabs 组件 ===
+    // === Tabs 组件 ===
     MuiTabs: {
       styleOverrides: {
+        root: {
+          minHeight: 40,
+        },
         indicator: {
-          height: 3,
-          borderRadius: '3px 3px 0 0',
+          height: 2,
+          backgroundColor: '#07C160',
+          borderRadius: '2px 2px 0 0',
         },
       },
     },
@@ -591,30 +654,31 @@ const md3LightThemeOptions: ThemeOptions = {
           textTransform: 'none',
           fontWeight: 500,
           fontSize: 14,
-          minHeight: 48,
+          minHeight: 40,
+          color: '#606266',
           '&.Mui-selected': {
-            color: primaryPalette.main,
+            color: '#07C160',
           },
         },
       },
     },
-    // === MD3 Alert 组件 ===
+    // === Alert 组件 ===
     MuiAlert: {
       styleOverrides: {
         root: {
           borderRadius: 8,
         },
         standardSuccess: {
-          backgroundColor: '#CEEAD6',
-          color: '#137333',
+          backgroundColor: '#E7F8EE',
+          color: '#04783A',
         },
         standardError: {
-          backgroundColor: '#F9DEDC',
-          color: '#8C1D18',
+          backgroundColor: '#FEF0F0',
+          color: '#D93636',
         },
         standardWarning: {
-          backgroundColor: '#FEF7E0',
-          color: '#B06000',
+          backgroundColor: '#FFF7E8',
+          color: '#D47B1E',
         },
         standardInfo: {
           backgroundColor: primaryPalette.container,
@@ -622,7 +686,7 @@ const md3LightThemeOptions: ThemeOptions = {
         },
       },
     },
-    // === MD3 CircularProgress 组件 ===
+    // === CircularProgress 组件 ===
     MuiCircularProgress: {
       styleOverrides: {
         root: {
@@ -688,19 +752,19 @@ export const md3Colors = {
 
 // 导出 Typography Scale 常量
 export const md3TypeScale = {
-  displayLarge: { fontSize: 57, fontWeight: 400, lineHeight: 1.12 },
-  displayMedium: { fontSize: 45, fontWeight: 400, lineHeight: 1.16 },
-  displaySmall: { fontSize: 36, fontWeight: 400, lineHeight: 1.22 },
-  headlineLarge: { fontSize: 32, fontWeight: 400, lineHeight: 1.25 },
-  headlineMedium: { fontSize: 28, fontWeight: 400, lineHeight: 1.29 },
-  headlineSmall: { fontSize: 24, fontWeight: 400, lineHeight: 1.33 },
-  titleLarge: { fontSize: 22, fontWeight: 400, lineHeight: 1.27 },
-  titleMedium: { fontSize: 16, fontWeight: 500, lineHeight: 1.5 },
-  titleSmall: { fontSize: 14, fontWeight: 500, lineHeight: 1.43 },
-  bodyLarge: { fontSize: 16, fontWeight: 400, lineHeight: 1.5 },
-  bodyMedium: { fontSize: 14, fontWeight: 400, lineHeight: 1.43 },
-  bodySmall: { fontSize: 12, fontWeight: 400, lineHeight: 1.33 },
-  labelLarge: { fontSize: 14, fontWeight: 500, lineHeight: 1.43 },
-  labelMedium: { fontSize: 12, fontWeight: 500, lineHeight: 1.33 },
-  labelSmall: { fontSize: 11, fontWeight: 500, lineHeight: 1.45 },
+  displayLarge: { fontSize: 36, fontWeight: 600, lineHeight: 1.2 },
+  displayMedium: { fontSize: 30, fontWeight: 600, lineHeight: 1.25 },
+  displaySmall: { fontSize: 24, fontWeight: 600, lineHeight: 1.3 },
+  headlineLarge: { fontSize: 20, fontWeight: 600, lineHeight: 1.35 },
+  headlineMedium: { fontSize: 18, fontWeight: 600, lineHeight: 1.4 },
+  headlineSmall: { fontSize: 16, fontWeight: 600, lineHeight: 1.4 },
+  titleLarge: { fontSize: 15, fontWeight: 600, lineHeight: 1.45 },
+  titleMedium: { fontSize: 14, fontWeight: 500, lineHeight: 1.45 },
+  titleSmall: { fontSize: 13, fontWeight: 500, lineHeight: 1.4 },
+  bodyLarge: { fontSize: 14, fontWeight: 400, lineHeight: 1.5 },
+  bodyMedium: { fontSize: 13, fontWeight: 400, lineHeight: 1.45 },
+  bodySmall: { fontSize: 12, fontWeight: 400, lineHeight: 1.35 },
+  labelLarge: { fontSize: 14, fontWeight: 500, lineHeight: 1.4 },
+  labelMedium: { fontSize: 12, fontWeight: 500, lineHeight: 1.35 },
+  labelSmall: { fontSize: 11, fontWeight: 500, lineHeight: 1.4 },
 };

@@ -60,7 +60,7 @@ export default function RootLayout({
           ::-webkit-scrollbar-track { background: transparent; }
           ::-webkit-scrollbar-thumb { background: #DADCE0; border-radius: 4px; }
           ::-webkit-scrollbar-thumb:hover { background: #BDC1C6; }
-          ::selection { background: rgba(26, 115, 232, 0.2); }
+          ::selection { background: rgba(7, 193, 96, 0.2); }
         `}</style>
       </head>
       <body style={{ margin: 0 }}>
