@@ -12,6 +12,8 @@ import {
   Tabs,
   Tab,
   Divider,
+  Select,
+  MenuItem,
 } from '@mui/material';
 import {
   AutoAwesome,
@@ -26,6 +28,8 @@ import {
   Image as ImageIcon,
   ViewSidebar,
   EditNote,
+  Add,
+  Remove,
 } from '@mui/icons-material';
 import { generateCardContent } from './services/openaiService';
 import {
@@ -54,10 +58,39 @@ import {
 } from './utils/global-settings';
 import { useAppKeyboardShortcuts } from './hooks/use-app-keyboard-shortcuts';
 import { useCdnIconList } from './hooks/use-cdn-icon-list';
+import {
+  CANVAS_PRESETS,
+  CANVAS_PRESET_LIST,
+  CANVAS_ZOOM_PRESETS,
+  DEFAULT_CANVAS_PRESET_ID,
+  DEFAULT_MOBILE_ZOOM_PRESET,
+  DEFAULT_PC_ZOOM_PRESET,
+  type CanvasPresetId,
+  type CanvasZoomPreset,
+  type CardRenderOptions,
+  type GalleryColumnsMode,
+  type IconDisplayMode,
+  formatPageBadgeText,
+  sanitizeExportFilenameSegment,
+} from './utils/canvas-presets';
+import { createZipBlob, type ZipEntryInput } from './utils/zip-builder';
 import mockData from '../tests/mock-data.json';
 
 const SIDEBAR_WIDTH = 352;
 const TEMPLATE_PANEL_WIDTH = 260;
+const GALLERY_GAP_PX = 24;
+const NUMERIC_ZOOM_STEPS = [0.25, 0.33, 0.5, 0.75, 1] as const;
+const ICON_MODE_OPTIONS: ReadonlyArray<{ value: IconDisplayMode; label: string }> = [
+  { value: 'icon', label: '图标' },
+  { value: 'number-pad', label: '01' },
+  { value: 'number', label: '1' },
+];
+const GALLERY_COLUMN_OPTIONS: ReadonlyArray<{ value: GalleryColumnsMode; label: string }> = [
+  { value: 'auto', label: '自动' },
+  { value: 1, label: '1' },
+  { value: 2, label: '2' },
+  { value: 3, label: '3' },
+];
 const MOCK_SCENARIOS = mockData as GeneratedContent[];
 const EXAMPLE_TEXT = `DeepSeek-V3 是一款拥有 6710 亿参数的混合专家（MoE）语言模型，每 token 激活参数为 370 亿。它在高达 14.8 万亿 token 的数据集上进行了训练。在训练过程中，采用多头潜在注意力机制（MLA）来提高推理效率，并利用 DeepSeekMoE 架构进行具有辅助无损负载均衡的训练。
 DeepSeek-V3 在多个基准测试中表现出色，性能与某些顶尖的闭源模型相当。在数学代码、长文本处理等领域有显著优势。
@@ -75,7 +108,15 @@ const App: React.FC = () => {
   const [data, setData] = useState<GeneratedContent | null>(
     defaultMockIndex !== null ? MOCK_SCENARIOS[defaultMockIndex] : null
   );
-  const [scale, setScale] = useState(0.5);
+  const [canvasPresetId, setCanvasPresetId] = useState<CanvasPresetId>(DEFAULT_CANVAS_PRESET_ID);
+  const [iconMode, setIconMode] = useState<IconDisplayMode>('icon');
+  const [galleryColumns, setGalleryColumns] = useState<GalleryColumnsMode>('auto');
+  const [showMainTitle, setShowMainTitle] = useState(true);
+  const [showPageBadge, setShowPageBadge] = useState(true);
+  const [zoomPreset, setZoomPreset] = useState<CanvasZoomPreset>(DEFAULT_PC_ZOOM_PRESET);
+  const [stageSize, setStageSize] = useState({ width: 1200, height: 800 });
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
+  const [downloadingSlideIndex, setDownloadingSlideIndex] = useState<number | null>(null);
   const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE);
   const [currentTemplate, setCurrentTemplate] = useState<TemplateConfig | null>(null);
   const [templateLoading, setTemplateLoading] = useState(false);
@@ -201,31 +242,129 @@ const App: React.FC = () => {
     templateId;
   const canDownloadCurrentTemplate = Boolean(isCurrentTemplateReady && currentTemplate?.downloadable);
 
+  const activePreset = CANVAS_PRESETS[canvasPresetId];
+  const isMobileMode = activePreset.isMobile;
+
+  const handleSelectCanvasPreset = useCallback(
+    (nextPresetId: CanvasPresetId) => {
+      if (canvasPresetId === nextPresetId) return;
+      const prevIsMobile = CANVAS_PRESETS[canvasPresetId].isMobile;
+      const nextIsMobile = CANVAS_PRESETS[nextPresetId].isMobile;
+      setCanvasPresetId(nextPresetId);
+      if (!prevIsMobile && nextIsMobile) {
+        setZoomPreset(DEFAULT_MOBILE_ZOOM_PRESET);
+      } else if (prevIsMobile && !nextIsMobile) {
+        setZoomPreset(DEFAULT_PC_ZOOM_PRESET);
+      }
+    },
+    [canvasPresetId]
+  );
+
   useEffect(() => {
-    const updateScale = () => {
+    const updateStageSize = () => {
       const container = containerRef.current;
       if (!container) return;
-      const availableWidth = Math.max(container.clientWidth - 48, 240);
-      const availableHeight = Math.max(container.clientHeight - 48, 135);
-      const newScale = Math.max(0.2, Math.min(availableWidth / 1920, availableHeight / 1080, 1));
-      setScale(newScale);
+      const width = Math.max(container.clientWidth, 288);
+      const height = Math.max(container.clientHeight, 183);
+      setStageSize(prev => (prev.width === width && prev.height === height ? prev : { width, height }));
     };
 
-    updateScale();
+    updateStageSize();
     const container = containerRef.current;
     let resizeObserver: ResizeObserver | null = null;
     if (container && typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
-        updateScale();
+        updateStageSize();
       });
       resizeObserver.observe(container);
     }
 
-    window.addEventListener('resize', updateScale);
+    window.addEventListener('resize', updateStageSize);
     return () => {
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', updateScale);
+      window.removeEventListener('resize', updateStageSize);
     };
+  }, []);
+
+  const availableStageWidth = Math.max(stageSize.width - 48, 240);
+  const availableStageHeight = Math.max(stageSize.height - 48, 135);
+
+  const effectiveColumns = useMemo(() => {
+    if (!isMobileMode) return 1;
+    if (galleryColumns !== 'auto') return galleryColumns;
+    if (zoomPreset === 'fit') {
+      return availableStageWidth >= 1040 ? 3 : availableStageWidth >= 680 ? 2 : 1;
+    }
+    const cardDisplayWidth = activePreset.width * zoomPreset;
+    return Math.max(
+      1,
+      Math.min(3, Math.floor((availableStageWidth + GALLERY_GAP_PX) / (cardDisplayWidth + GALLERY_GAP_PX)))
+    );
+  }, [activePreset.width, availableStageWidth, galleryColumns, isMobileMode, zoomPreset]);
+
+  const fitScale = useMemo(() => {
+    if (!isMobileMode) {
+      return Math.max(
+        0.2,
+        Math.min(availableStageWidth / activePreset.width, availableStageHeight / activePreset.height, 1)
+      );
+    }
+
+    const fitColumns =
+      galleryColumns !== 'auto'
+        ? galleryColumns
+        : availableStageWidth >= 1040
+          ? 3
+          : availableStageWidth >= 680
+            ? 2
+            : 1;
+    const columnWidth = Math.max(
+      200,
+      (availableStageWidth - (fitColumns - 1) * GALLERY_GAP_PX) / fitColumns
+    );
+    return Math.max(0.2, Math.min(columnWidth / activePreset.width, 0.55));
+  }, [
+    activePreset.height,
+    activePreset.width,
+    availableStageHeight,
+    availableStageWidth,
+    galleryColumns,
+    isMobileMode,
+  ]);
+
+  const effectiveScale = zoomPreset === 'fit' ? fitScale : zoomPreset;
+
+  const pcRenderOptions = useMemo<CardRenderOptions>(
+    () => ({
+      presetId: canvasPresetId,
+      iconMode,
+      showMainTitle: true,
+      showPageBadge: false,
+    }),
+    [canvasPresetId, iconMode]
+  );
+
+  const handleZoomOut = useCallback(() => {
+    const prevStep = [...NUMERIC_ZOOM_STEPS]
+      .reverse()
+      .find(step => step < effectiveScale - 0.005);
+    setZoomPreset(prevStep ?? NUMERIC_ZOOM_STEPS[0]);
+  }, [effectiveScale]);
+
+  const handleZoomIn = useCallback(() => {
+    const nextStep = NUMERIC_ZOOM_STEPS.find(step => step > effectiveScale + 0.005);
+    setZoomPreset(nextStep ?? NUMERIC_ZOOM_STEPS[NUMERIC_ZOOM_STEPS.length - 1]);
+  }, [effectiveScale]);
+
+  const handleZoomSelectChange = useCallback((rawValue: string) => {
+    if (rawValue === 'fit') {
+      setZoomPreset('fit');
+      return;
+    }
+    const parsed = Number(rawValue);
+    if (CANVAS_ZOOM_PRESETS.includes(parsed as CanvasZoomPreset)) {
+      setZoomPreset(parsed as CanvasZoomPreset);
+    }
   }, []);
 
   const handleCopyTemplateId = useCallback(async () => {
@@ -327,6 +466,51 @@ const App: React.FC = () => {
     URL.revokeObjectURL(url);
   }, []);
 
+  const renderSlideImageBlob = useCallback(
+    async (
+      targetTemplate: TemplateConfig,
+      slideData: GeneratedContent,
+      renderOptions: CardRenderOptions
+    ): Promise<{ blob: Blob; ext: string; filename: string }> => {
+      if (globalSettings.exportFormat === 'png' && globalSettings.pngRenderer === 'render-api') {
+        try {
+          const { generatePngBlobFromRenderApi } = await import('./utils/export-render-api-image');
+          const blob = await generatePngBlobFromRenderApi({
+            templateId,
+            data: slideData,
+            dpr: 2,
+            renderOptions,
+          });
+          return {
+            blob,
+            ext: 'png',
+            filename: `${templateId}-${Date.now()}.png`,
+          };
+        } catch (error) {
+          console.warn('[export] render-api PNG failed, falling back to browser renderer.', error);
+        }
+      }
+
+      const { generateImageFromPreview } = await import('./utils/export-preview-image');
+      const result = await generateImageFromPreview({
+        template: targetTemplate,
+        data: slideData,
+        scale: 1,
+        format: globalSettings.exportFormat,
+        pixelRatio: 2,
+        waitForLayoutMs: 420,
+        bottomReservedPx: globalSettings.bottomReservedPx,
+        renderOptions,
+      });
+      return {
+        blob: result.blob,
+        ext: result.format,
+        filename: result.filename,
+      };
+    },
+    [globalSettings.bottomReservedPx, globalSettings.exportFormat, globalSettings.pngRenderer, templateId]
+  );
+
   const handleDownload = async () => {
     if (!data) return;
     if (!currentTemplate || currentTemplate.id !== templateId || templateLoading) {
@@ -341,15 +525,60 @@ const App: React.FC = () => {
     setDownloadingHtml(true);
     try {
       const { generateDownloadableHtmlFromPreview } = await import('./utils/export-preview-html');
-      const html = await generateDownloadableHtmlFromPreview({
-        template: currentTemplate,
-        data,
-        scale: 1,
-        waitForLayoutMs: 320,
-        bottomReservedPx: globalSettings.bottomReservedPx,
-      });
-      const blob = new Blob([html], { type: 'text/html' });
-      triggerBlobDownload(blob, `card-${templateId}-${Date.now()}.html`);
+      if (!isMobileMode) {
+        const html = await generateDownloadableHtmlFromPreview({
+          template: currentTemplate,
+          data,
+          scale: 1,
+          waitForLayoutMs: 320,
+          bottomReservedPx: globalSettings.bottomReservedPx,
+          renderOptions: pcRenderOptions,
+        });
+        const blob = new Blob([html], { type: 'text/html' });
+        triggerBlobDownload(blob, `card-${templateId}-${Date.now()}.html`);
+        return;
+      }
+
+      const total = data.cards.length;
+      if (total === 0) return;
+      const encoder = new TextEncoder();
+      const entries: ZipEntryInput[] = [];
+      for (let i = 0; i < total; i++) {
+        const card = data.cards[i];
+        const slideData: GeneratedContent = {
+          mainTitle: data.mainTitle,
+          cards: [card],
+        };
+        const slideOptions: CardRenderOptions = {
+          presetId: canvasPresetId,
+          iconMode,
+          showMainTitle,
+          showPageBadge,
+          cardNumberStart: i + 1,
+          pageIndex: i + 1,
+          pageTotal: total,
+          slideKind: 'card',
+        };
+        const html = await generateDownloadableHtmlFromPreview({
+          template: currentTemplate,
+          data: slideData,
+          scale: 1,
+          waitForLayoutMs: 320,
+          bottomReservedPx: globalSettings.bottomReservedPx,
+          renderOptions: slideOptions,
+        });
+        const safeTitle = sanitizeExportFilenameSegment(card.title, `card-${i + 1}`);
+        entries.push({
+          name: `${String(i + 1).padStart(2, '0')}-${safeTitle}.html`,
+          data: encoder.encode(html),
+        });
+      }
+
+      const zipBlob = createZipBlob(entries);
+      triggerBlobDownload(zipBlob, `${templateId}-${canvasPresetId}-${total}p-html.zip`);
+    } catch (error) {
+      console.error('HTML export failed.', error);
+      alert('导出 HTML 失败，请稍后重试。');
     } finally {
       setDownloadingHtml(false);
     }
@@ -368,40 +597,109 @@ const App: React.FC = () => {
 
     setDownloadingImage(true);
     try {
-      // Optionally align PNG export with batch-generate path: SSR HTML + Playwright (render-api).
-      if (globalSettings.exportFormat === 'png' && globalSettings.pngRenderer === 'render-api') {
-        try {
-          const { generatePngBlobFromRenderApi } = await import('./utils/export-render-api-image');
-          const blob = await generatePngBlobFromRenderApi({
-            templateId,
-            data,
-            dpr: 2,
-          });
-          triggerBlobDownload(blob, `${templateId}-${Date.now()}.png`);
-          return;
-        } catch (error) {
-          console.warn('[export] render-api PNG failed, falling back to browser renderer.', error);
-        }
+      if (!isMobileMode) {
+        const result = await renderSlideImageBlob(currentTemplate, data, pcRenderOptions);
+        triggerBlobDownload(result.blob, result.filename);
+        return;
       }
 
-      const { generateImageFromPreview } = await import('./utils/export-preview-image');
-      const result = await generateImageFromPreview({
-        template: currentTemplate,
-        data,
-        scale: 1,
-        format: globalSettings.exportFormat,
-        pixelRatio: 2,
-        waitForLayoutMs: 420,
-        bottomReservedPx: globalSettings.bottomReservedPx,
-      });
-      triggerBlobDownload(result.blob, result.filename);
+      const total = data.cards.length;
+      if (total === 0) return;
+      const entries: ZipEntryInput[] = [];
+      for (let i = 0; i < total; i++) {
+        setBatchProgress({ current: i + 1, total });
+        const card = data.cards[i];
+        const slideData: GeneratedContent = {
+          mainTitle: data.mainTitle,
+          cards: [card],
+        };
+        const slideOptions: CardRenderOptions = {
+          presetId: canvasPresetId,
+          iconMode,
+          showMainTitle,
+          showPageBadge,
+          cardNumberStart: i + 1,
+          pageIndex: i + 1,
+          pageTotal: total,
+          slideKind: 'card',
+        };
+        const result = await renderSlideImageBlob(currentTemplate, slideData, slideOptions);
+        const bytes = new Uint8Array(await result.blob.arrayBuffer());
+        const safeTitle = sanitizeExportFilenameSegment(card.title, `card-${i + 1}`);
+        entries.push({
+          name: `${String(i + 1).padStart(2, '0')}-${safeTitle}.${result.ext}`,
+          data: bytes,
+        });
+      }
+
+      const zipBlob = createZipBlob(entries);
+      triggerBlobDownload(zipBlob, `${templateId}-${canvasPresetId}-${total}p.zip`);
     } catch (error) {
       console.error('Image export failed.', error);
       alert('导出图片失败，请稍后重试。');
     } finally {
+      setBatchProgress(null);
       setDownloadingImage(false);
     }
   };
+
+  const handleDownloadSingleSlide = useCallback(
+    async (slideIndex: number) => {
+      if (!data) return;
+      if (!currentTemplate || currentTemplate.id !== templateId || templateLoading) {
+        alert('模板仍在加载，请稍后重试。');
+        return;
+      }
+      if (!currentTemplate.downloadable) {
+        alert(`"${templateDisplayName}" 模板暂不支持下载。`);
+        return;
+      }
+      const card = data.cards[slideIndex];
+      if (!card) return;
+
+      setDownloadingSlideIndex(slideIndex);
+      try {
+        const slideData: GeneratedContent = {
+          mainTitle: data.mainTitle,
+          cards: [card],
+        };
+        const slideOptions: CardRenderOptions = {
+          presetId: canvasPresetId,
+          iconMode,
+          showMainTitle,
+          showPageBadge,
+          cardNumberStart: slideIndex + 1,
+          pageIndex: slideIndex + 1,
+          pageTotal: data.cards.length,
+          slideKind: 'card',
+        };
+        const result = await renderSlideImageBlob(currentTemplate, slideData, slideOptions);
+        const safeTitle = sanitizeExportFilenameSegment(card.title, `card-${slideIndex + 1}`);
+        triggerBlobDownload(
+          result.blob,
+          `${String(slideIndex + 1).padStart(2, '0')}-${safeTitle}.${result.ext}`
+        );
+      } catch (error) {
+        console.error('Single slide export failed.', error);
+        alert('导出单张图片失败，请稍后重试。');
+      } finally {
+        setDownloadingSlideIndex(null);
+      }
+    },
+    [
+      canvasPresetId,
+      currentTemplate,
+      data,
+      iconMode,
+      renderSlideImageBlob,
+      showMainTitle,
+      showPageBadge,
+      templateDisplayName,
+      templateId,
+      templateLoading,
+      triggerBlobDownload,
+    ]
+  );
 
   return (
     <Box
@@ -563,11 +861,25 @@ const App: React.FC = () => {
               display: { xs: 'none', lg: 'block' },
             }}
           >
-            1920 x 1080
+            {`${activePreset.width} x ${activePreset.height}`}
           </Typography>
 
+          {isMobileMode && data && (
+            <Chip
+              label={`${data.cards.length} 张`}
+              size="small"
+              sx={{
+                height: 24,
+                fontSize: 12,
+                bgcolor: '#E7F8EE',
+                color: '#04783A',
+                fontWeight: 500,
+              }}
+            />
+          )}
+
           <Chip
-            label={`${Math.round(scale * 100)}%`}
+            label={`${Math.round(effectiveScale * 100)}%`}
             size="small"
             sx={{
               height: 24,
@@ -660,7 +972,13 @@ const App: React.FC = () => {
           <Button
             variant="outlined"
             size="small"
-            disabled={!data || !canDownloadCurrentTemplate || downloadingHtml || downloadingImage}
+            disabled={
+              !data ||
+              !canDownloadCurrentTemplate ||
+              downloadingHtml ||
+              downloadingImage ||
+              downloadingSlideIndex !== null
+            }
             onClick={handleDownload}
             startIcon={
               downloadingHtml ? (
@@ -676,13 +994,19 @@ const App: React.FC = () => {
               whiteSpace: 'nowrap',
             }}
           >
-            {downloadingHtml ? '准备中...' : '下载 HTML'}
+            {downloadingHtml ? '准备中...' : isMobileMode ? 'HTML ZIP' : '下载 HTML'}
           </Button>
 
           <Button
             variant="contained"
             size="small"
-            disabled={!data || !canDownloadCurrentTemplate || downloadingImage || downloadingHtml}
+            disabled={
+              !data ||
+              !canDownloadCurrentTemplate ||
+              downloadingImage ||
+              downloadingHtml ||
+              downloadingSlideIndex !== null
+            }
             onClick={handleDownloadImage}
             startIcon={
               downloadingImage ? (
@@ -698,7 +1022,15 @@ const App: React.FC = () => {
               whiteSpace: 'nowrap',
             }}
           >
-            {downloadingImage ? '渲染中...' : `下载 ${globalSettings.exportFormat.toUpperCase()}`}
+            {isMobileMode
+              ? downloadingImage
+                ? batchProgress
+                  ? `导出中 ${batchProgress.current}/${batchProgress.total}...`
+                  : '准备中...'
+                : `导出全部 ZIP (${data?.cards.length || 0}张)`
+              : downloadingImage
+                ? '渲染中...'
+                : `下载 ${globalSettings.exportFormat.toUpperCase()}`}
           </Button>
         </Box>
       </Box>
@@ -1018,105 +1350,648 @@ const App: React.FC = () => {
           </Box>
         </Box>
 
-        {/* 右侧：画布预览舞台 */}
+        {/* 右侧：画布控制栏与预览舞台 */}
         <Box
-          ref={containerRef}
           sx={{
             flex: 1,
             minWidth: 0,
-            bgcolor: '#F5F6F7',
-            backgroundImage: 'radial-gradient(#D5D9E0 1px, transparent 1px)',
-            backgroundSize: '20px 20px',
+            minHeight: 0,
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            p: 3,
+            flexDirection: 'column',
             overflow: 'hidden',
           }}
         >
-          <Paper
-            elevation={0}
+          {/* 右侧顶部画布控制栏 */}
+          <Box
             sx={{
-              position: 'relative',
-              width: 1920 * scale,
-              height: 1080 * scale,
-              borderRadius: 0,
-              overflow: 'hidden',
-              border: '1px solid #E5E7EB',
-              boxShadow: '0 8px 30px rgba(0, 0, 0, 0.08)',
-              bgcolor: md3Colors.surface.surfaceContainerLowest,
+              flexShrink: 0,
+              bgcolor: '#FFFFFF',
+              borderBottom: '1px solid #E5E7EB',
+              px: 2,
+              py: 1,
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 1.5,
             }}
           >
-            {templateLoadError && !templateLoading ? (
+            {/* 1. 画布尺寸分段切换 */}
+            <Box
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.5,
+                p: 0.25,
+                borderRadius: 1.5,
+                bgcolor: '#F5F6F7',
+                border: '1px solid #E5E7EB',
+              }}
+            >
+              {CANVAS_PRESET_LIST.map(preset => {
+                const isActive = preset.id === canvasPresetId;
+                return (
+                  <Box
+                    key={preset.id}
+                    component="button"
+                    type="button"
+                    onClick={() => handleSelectCanvasPreset(preset.id)}
+                    sx={{
+                      height: 26,
+                      px: 1.25,
+                      borderRadius: 1,
+                      border: '1px solid',
+                      borderColor: isActive ? '#07C160' : 'transparent',
+                      bgcolor: isActive ? '#E7F8EE' : 'transparent',
+                      color: isActive ? '#04783A' : '#606266',
+                      fontSize: 12,
+                      fontWeight: isActive ? 600 : 500,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      fontFamily: 'inherit',
+                      transition: 'all 0.15s',
+                      '&:hover': {
+                        color: '#04783A',
+                        bgcolor: isActive ? '#E7F8EE' : '#FFFFFF',
+                      },
+                    }}
+                  >
+                    {preset.shortLabel}
+                  </Box>
+                );
+              })}
+            </Box>
+
+            {/* 2. 图标显示模式分段切换 */}
+            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+              <Typography variant="caption" sx={{ color: '#606266', fontSize: 12, whiteSpace: 'nowrap' }}>
+                图标
+              </Typography>
               <Box
                 sx={{
-                  width: '100%',
-                  height: '100%',
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  color: md3Colors.surface.onSurfaceVariant,
-                  flexDirection: 'column',
-                  gap: 1,
-                  px: 3,
-                  textAlign: 'center',
+                  gap: 0.5,
+                  p: 0.25,
+                  borderRadius: 1.5,
+                  bgcolor: '#F5F6F7',
+                  border: '1px solid #E5E7EB',
                 }}
               >
-                <Typography variant="caption" color="error">
-                  {`模板加载失败：${templateLoadError}`}
-                </Typography>
+                {ICON_MODE_OPTIONS.map(option => {
+                  const isActive = option.value === iconMode;
+                  return (
+                    <Box
+                      key={option.value}
+                      component="button"
+                      type="button"
+                      onClick={() => setIconMode(option.value)}
+                      sx={{
+                        height: 26,
+                        minWidth: 32,
+                        px: 1,
+                        borderRadius: 1,
+                        border: '1px solid',
+                        borderColor: isActive ? '#07C160' : 'transparent',
+                        bgcolor: isActive ? '#E7F8EE' : 'transparent',
+                        color: isActive ? '#04783A' : '#606266',
+                        fontSize: 12,
+                        fontWeight: isActive ? 600 : 500,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        fontFamily: 'inherit',
+                        transition: 'all 0.15s',
+                        '&:hover': {
+                          color: '#04783A',
+                          bgcolor: isActive ? '#E7F8EE' : '#FFFFFF',
+                        },
+                      }}
+                    >
+                      {option.label}
+                    </Box>
+                  );
+                })}
               </Box>
-            ) : currentTemplate ? (
+            </Box>
+
+            {/* 3. 移动端专属控制项：列数与开关 */}
+            {isMobileMode && (
               <>
-                <Canvas
-                  data={data}
-                  template={currentTemplate}
-                  scale={scale}
-                  bottomReservedPx={globalSettings.bottomReservedPx}
-                />
-                {templateLoading && (
+                <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+                  <Typography variant="caption" sx={{ color: '#606266', fontSize: 12, whiteSpace: 'nowrap' }}>
+                    列数
+                  </Typography>
                   <Box
                     sx={{
-                      position: 'absolute',
-                      top: 12,
-                      right: 12,
-                      zIndex: 10,
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 1,
-                      px: 1.5,
-                      py: 0.75,
-                      borderRadius: 999,
-                      bgcolor: 'rgba(255, 255, 255, 0.92)',
-                      color: md3Colors.surface.onSurfaceVariant,
+                      gap: 0.5,
+                      p: 0.25,
+                      borderRadius: 1.5,
+                      bgcolor: '#F5F6F7',
                       border: '1px solid #E5E7EB',
-                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
+                    }}
+                  >
+                    {GALLERY_COLUMN_OPTIONS.map(option => {
+                      const isActive = option.value === galleryColumns;
+                      return (
+                        <Box
+                          key={String(option.value)}
+                          component="button"
+                          type="button"
+                          onClick={() => setGalleryColumns(option.value)}
+                          sx={{
+                            height: 26,
+                            minWidth: 28,
+                            px: 0.875,
+                            borderRadius: 1,
+                            border: '1px solid',
+                            borderColor: isActive ? '#07C160' : 'transparent',
+                            bgcolor: isActive ? '#E7F8EE' : 'transparent',
+                            color: isActive ? '#04783A' : '#606266',
+                            fontSize: 12,
+                            fontWeight: isActive ? 600 : 500,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                            fontFamily: 'inherit',
+                            transition: 'all 0.15s',
+                            '&:hover': {
+                              color: '#04783A',
+                              bgcolor: isActive ? '#E7F8EE' : '#FFFFFF',
+                            },
+                          }}
+                        >
+                          {option.label}
+                        </Box>
+                      );
+                    })}
+                  </Box>
+                </Box>
+
+                <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+                  <Box
+                    component="button"
+                    type="button"
+                    onClick={() => setShowMainTitle(prev => !prev)}
+                    sx={{
+                      height: 28,
+                      px: 1.25,
+                      borderRadius: 1.5,
+                      border: '1px solid',
+                      borderColor: showMainTitle ? '#07C160' : '#DCDFE6',
+                      bgcolor: showMainTitle ? '#E7F8EE' : '#FFFFFF',
+                      color: showMainTitle ? '#04783A' : '#606266',
+                      fontSize: 12,
+                      fontWeight: showMainTitle ? 600 : 500,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      fontFamily: 'inherit',
+                      transition: 'all 0.15s',
+                    }}
+                  >
+                    主标题
+                  </Box>
+                  <Box
+                    component="button"
+                    type="button"
+                    onClick={() => setShowPageBadge(prev => !prev)}
+                    sx={{
+                      height: 28,
+                      px: 1.25,
+                      borderRadius: 1.5,
+                      border: '1px solid',
+                      borderColor: showPageBadge ? '#07C160' : '#DCDFE6',
+                      bgcolor: showPageBadge ? '#E7F8EE' : '#FFFFFF',
+                      color: showPageBadge ? '#04783A' : '#606266',
+                      fontSize: 12,
+                      fontWeight: showPageBadge ? 600 : 500,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      fontFamily: 'inherit',
+                      transition: 'all 0.15s',
+                    }}
+                  >
+                    页码
+                  </Box>
+                </Box>
+              </>
+            )}
+
+            {/* 4. Figma 风格缩放控制 */}
+            <Box
+              sx={{
+                ml: 'auto',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.5,
+              }}
+            >
+              <Tooltip title="缩小预览">
+                <span>
+                  <IconButton
+                    size="small"
+                    onClick={handleZoomOut}
+                    disabled={effectiveScale <= NUMERIC_ZOOM_STEPS[0] + 0.005}
+                    aria-label="缩小预览"
+                    sx={{
+                      width: 28,
+                      height: 28,
+                      border: '1px solid #E5E7EB',
+                      borderRadius: 1,
+                      color: '#606266',
+                    }}
+                  >
+                    <Remove sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </span>
+              </Tooltip>
+
+              <Select
+                size="small"
+                value={String(zoomPreset)}
+                onChange={event => handleZoomSelectChange(String(event.target.value))}
+                renderValue={value =>
+                  value === 'fit'
+                    ? `适应 (${Math.round(effectiveScale * 100)}%)`
+                    : `${Math.round(Number(value) * 100)}%`
+                }
+                aria-label="画布缩放比例"
+                sx={{
+                  height: 28,
+                  minWidth: 102,
+                  fontSize: 12,
+                  bgcolor: '#FFFFFF',
+                  '& .MuiSelect-select': {
+                    py: 0.25,
+                    px: 1.25,
+                    fontSize: 12,
+                    fontWeight: 500,
+                    color: '#191919',
+                  },
+                }}
+              >
+                {CANVAS_ZOOM_PRESETS.map(preset => (
+                  <MenuItem key={String(preset)} value={String(preset)} sx={{ fontSize: 12 }}>
+                    {preset === 'fit'
+                      ? `适应 (${Math.round(fitScale * 100)}%)`
+                      : `${Math.round(preset * 100)}%`}
+                  </MenuItem>
+                ))}
+              </Select>
+
+              <Tooltip title="放大预览">
+                <span>
+                  <IconButton
+                    size="small"
+                    onClick={handleZoomIn}
+                    disabled={effectiveScale >= NUMERIC_ZOOM_STEPS[NUMERIC_ZOOM_STEPS.length - 1] - 0.005}
+                    aria-label="放大预览"
+                    sx={{
+                      width: 28,
+                      height: 28,
+                      border: '1px solid #E5E7EB',
+                      borderRadius: 1,
+                      color: '#606266',
+                    }}
+                  >
+                    <Add sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </span>
+              </Tooltip>
+            </Box>
+          </Box>
+
+          {/* 画布预览舞台区域 */}
+          <Box
+            ref={containerRef}
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              position: 'relative',
+              bgcolor: '#F5F6F7',
+              backgroundImage: 'radial-gradient(#D5D9E0 1px, transparent 1px)',
+              backgroundSize: '20px 20px',
+              display: isMobileMode ? 'block' : 'flex',
+              p: 3,
+              overflow: 'auto',
+            }}
+          >
+            {!isMobileMode ? (
+              <Paper
+                elevation={0}
+                sx={{
+                  position: 'relative',
+                  width: activePreset.width * effectiveScale,
+                  height: activePreset.height * effectiveScale,
+                  flexShrink: 0,
+                  m: 'auto',
+                  borderRadius: 0,
+                  overflow: 'hidden',
+                  border: '1px solid #E5E7EB',
+                  boxShadow: '0 8px 30px rgba(0, 0, 0, 0.08)',
+                  bgcolor: md3Colors.surface.surfaceContainerLowest,
+                }}
+              >
+                {templateLoadError && !templateLoading ? (
+                  <Box
+                    sx={{
+                      width: '100%',
+                      height: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: md3Colors.surface.onSurfaceVariant,
+                      flexDirection: 'column',
+                      gap: 1,
+                      px: 3,
+                      textAlign: 'center',
+                    }}
+                  >
+                    <Typography variant="caption" color="error">
+                      {`模板加载失败：${templateLoadError}`}
+                    </Typography>
+                  </Box>
+                ) : currentTemplate ? (
+                  <>
+                    <Canvas
+                      data={data}
+                      template={currentTemplate}
+                      scale={effectiveScale}
+                      bottomReservedPx={globalSettings.bottomReservedPx}
+                      renderOptions={pcRenderOptions}
+                    />
+                    {templateLoading && (
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          top: 12,
+                          right: 12,
+                          zIndex: 10,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 1,
+                          px: 1.5,
+                          py: 0.75,
+                          borderRadius: 999,
+                          bgcolor: 'rgba(255, 255, 255, 0.92)',
+                          color: md3Colors.surface.onSurfaceVariant,
+                          border: '1px solid #E5E7EB',
+                          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <CircularProgress size={14} />
+                        <Typography variant="caption">正在切换模板...</Typography>
+                      </Box>
+                    )}
+                  </>
+                ) : (
+                  <Box
+                    sx={{
+                      width: '100%',
+                      height: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: md3Colors.surface.onSurfaceVariant,
+                      flexDirection: 'column',
+                      gap: 1,
+                    }}
+                  >
+                    <CircularProgress size={22} />
+                    <Typography variant="caption">正在加载模板...</Typography>
+                  </Box>
+                )}
+              </Paper>
+            ) : (
+              <Box sx={{ position: 'relative', minHeight: '100%' }}>
+                {templateLoading && currentTemplate && (
+                  <Box
+                    sx={{
+                      position: 'sticky',
+                      top: 0,
+                      zIndex: 20,
+                      display: 'flex',
+                      justifyContent: 'flex-end',
+                      mb: 1.5,
                       pointerEvents: 'none',
                     }}
                   >
-                    <CircularProgress size={14} />
-                    <Typography variant="caption">正在切换模板...</Typography>
+                    <Box
+                      sx={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 1,
+                        px: 1.5,
+                        py: 0.75,
+                        borderRadius: 999,
+                        bgcolor: 'rgba(255, 255, 255, 0.94)',
+                        color: md3Colors.surface.onSurfaceVariant,
+                        border: '1px solid #E5E7EB',
+                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
+                      }}
+                    >
+                      <CircularProgress size={14} />
+                      <Typography variant="caption">正在切换模板...</Typography>
+                    </Box>
                   </Box>
                 )}
-              </>
-            ) : (
-              <Box
-                sx={{
-                  width: '100%',
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: md3Colors.surface.onSurfaceVariant,
-                  flexDirection: 'column',
-                  gap: 1,
-                }}
-              >
-                <CircularProgress size={22} />
-                <Typography variant="caption">正在加载模板...</Typography>
+
+                {templateLoadError && !templateLoading ? (
+                  <Box
+                    sx={{
+                      minHeight: 360,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      px: 3,
+                      textAlign: 'center',
+                    }}
+                  >
+                    <Typography variant="caption" color="error">
+                      {`模板加载失败：${templateLoadError}`}
+                    </Typography>
+                  </Box>
+                ) : !currentTemplate ? (
+                  <Box
+                    sx={{
+                      minHeight: 360,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: md3Colors.surface.onSurfaceVariant,
+                      flexDirection: 'column',
+                      gap: 1,
+                    }}
+                  >
+                    <CircularProgress size={22} />
+                    <Typography variant="caption">正在加载模板...</Typography>
+                  </Box>
+                ) : !data || data.cards.length === 0 ? (
+                  <Box
+                    sx={{
+                      minHeight: 360,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: md3Colors.surface.onSurfaceVariant,
+                      flexDirection: 'column',
+                      gap: 1,
+                    }}
+                  >
+                    <Style sx={{ fontSize: 48, color: md3Colors.surface.outlineVariant }} />
+                    <Typography variant="body2">生成卡片后在此预览移动端多图画廊</Typography>
+                  </Box>
+                ) : (
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${effectiveColumns}, max-content)`,
+                      justifyContent: 'center',
+                      alignItems: 'start',
+                      gap: 3,
+                      pb: 2,
+                    }}
+                  >
+                    {data.cards.map((card, idx) => {
+                      const slideData: GeneratedContent = {
+                        mainTitle: data.mainTitle,
+                        cards: [card],
+                      };
+                      const slideOptions: CardRenderOptions = {
+                        presetId: canvasPresetId,
+                        iconMode,
+                        showMainTitle,
+                        showPageBadge,
+                        cardNumberStart: idx + 1,
+                        pageIndex: idx + 1,
+                        pageTotal: data.cards.length,
+                        slideKind: 'card',
+                      };
+                      const slideWidthPx = activePreset.width * effectiveScale;
+                      const slideHeightPx = activePreset.height * effectiveScale;
+                      const pageText = formatPageBadgeText(idx + 1, data.cards.length);
+                      const isSlideDownloading = downloadingSlideIndex === idx;
+
+                      return (
+                        <Box
+                          key={`${idx}-${card.title}`}
+                          sx={{
+                            width: slideWidthPx,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 1,
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 1,
+                              px: 1,
+                              py: 0.625,
+                              borderRadius: 1.5,
+                              bgcolor: 'rgba(255, 255, 255, 0.92)',
+                              border: '1px solid #E5E7EB',
+                            }}
+                          >
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  fontSize: 11,
+                                  fontWeight: 600,
+                                  color: '#04783A',
+                                  bgcolor: '#E7F8EE',
+                                  px: 0.75,
+                                  py: 0.125,
+                                  borderRadius: 1,
+                                  whiteSpace: 'nowrap',
+                                  fontVariantNumeric: 'tabular-nums',
+                                }}
+                              >
+                                {pageText}
+                              </Typography>
+                              <Typography
+                                variant="caption"
+                                noWrap
+                                title={card.title}
+                                sx={{
+                                  fontSize: 12,
+                                  fontWeight: 500,
+                                  color: '#303133',
+                                }}
+                              >
+                                {card.title}
+                              </Typography>
+                            </Box>
+
+                            <Button
+                              size="small"
+                              variant="text"
+                              disabled={
+                                !canDownloadCurrentTemplate ||
+                                downloadingImage ||
+                                downloadingHtml ||
+                                downloadingSlideIndex !== null
+                              }
+                              onClick={() => {
+                                void handleDownloadSingleSlide(idx);
+                              }}
+                              startIcon={
+                                isSlideDownloading ? (
+                                  <CircularProgress size={12} color="inherit" />
+                                ) : (
+                                  <Download sx={{ fontSize: 14 }} />
+                                )
+                              }
+                              sx={{
+                                minWidth: 'auto',
+                                height: 24,
+                                px: 0.875,
+                                fontSize: 11,
+                                whiteSpace: 'nowrap',
+                                flexShrink: 0,
+                                color: '#04783A',
+                                '&:hover': {
+                                  bgcolor: '#E7F8EE',
+                                },
+                              }}
+                            >
+                              {isSlideDownloading ? '导出中...' : '单张下载'}
+                            </Button>
+                          </Box>
+
+                          <Paper
+                            elevation={0}
+                            sx={{
+                              position: 'relative',
+                              width: slideWidthPx,
+                              height: slideHeightPx,
+                              borderRadius: 0,
+                              overflow: 'hidden',
+                              border: '1px solid #E5E7EB',
+                              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.08)',
+                              bgcolor: md3Colors.surface.surfaceContainerLowest,
+                            }}
+                          >
+                            <Canvas
+                              data={slideData}
+                              template={currentTemplate}
+                              scale={effectiveScale}
+                              bottomReservedPx={globalSettings.bottomReservedPx}
+                              renderOptions={slideOptions}
+                            />
+                          </Paper>
+                        </Box>
+                      );
+                    })}
+                  </Box>
+                )}
               </Box>
             )}
-          </Paper>
+          </Box>
         </Box>
       </Box>
 
