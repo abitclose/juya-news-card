@@ -110,25 +110,85 @@ const ApiKeyDialog: React.FC<ApiKeyDialogProps> = ({
   }, [apiBaseUrl, apiKey, baseUrl, existingKey, model, onClose, onSaved]);
 
   return (
-    <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Key color="primary" />
-        API 密钥设置
+    <Dialog
+      open={open}
+      onClose={saving ? undefined : onClose}
+      maxWidth="sm"
+      fullWidth
+      PaperProps={{
+        sx: {
+          bgcolor: '#FFFFFF',
+          borderRadius: '12px',
+          border: '1px solid #E5E7EB',
+        },
+      }}
+    >
+      <DialogTitle
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.5,
+          px: 3,
+          py: 2,
+          bgcolor: '#FFFFFF',
+        }}
+      >
+        <Box
+          sx={{
+            width: 32,
+            height: 32,
+            borderRadius: '8px',
+            bgcolor: '#E7F8EE',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <Key sx={{ fontSize: 18, color: '#07C160' }} />
+        </Box>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#191919', fontSize: 16 }}>
+          API 密钥设置
+        </Typography>
       </DialogTitle>
-      <DialogContent dividers>
-        <Stack spacing={2}>
+      <DialogContent
+        dividers
+        sx={{
+          px: 3,
+          py: 2.5,
+          borderColor: '#E5E7EB',
+          bgcolor: '#FFFFFF',
+        }}
+      >
+        <Stack spacing={2.25}>
           {notice && !success && !error ? (
             <Alert severity="warning">{notice}</Alert>
           ) : null}
           {error ? <Alert severity="error">{error}</Alert> : null}
           {success ? <Alert severity="success">{success}</Alert> : null}
 
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: '#606266', lineHeight: 1.6 }}>
             填写大模型平台的 API 密钥，保存后会立即用于生成卡片；密钥仅保存在本机
-            <code> data\settings.json</code> 中，不会上传到其他服务。
+            <Box
+              component="code"
+              sx={{
+                mx: 0.5,
+                px: 0.75,
+                py: 0.125,
+                borderRadius: '4px',
+                bgcolor: '#F2F3F5',
+                color: '#191919',
+                fontSize: 12,
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+              }}
+            >
+              data\settings.json
+            </Box>
+            中，不会上传到其他服务。
           </Typography>
 
           <TextField
+            size="small"
             label="API 密钥"
             type={showKey ? 'text' : 'password'}
             value={apiKey}
@@ -158,6 +218,7 @@ const ApiKeyDialog: React.FC<ApiKeyDialogProps> = ({
           />
 
           <TextField
+            size="small"
             label="API 地址（Base URL）"
             value={baseUrl}
             onChange={event => setBaseUrl(event.target.value)}
@@ -167,6 +228,7 @@ const ApiKeyDialog: React.FC<ApiKeyDialogProps> = ({
           />
 
           <TextField
+            size="small"
             label="模型名称"
             value={model}
             onChange={event => setModel(event.target.value)}
@@ -175,22 +237,58 @@ const ApiKeyDialog: React.FC<ApiKeyDialogProps> = ({
             helperText="例如 deepseek-chat（DeepSeek）、gpt-4o-mini（OpenAI）。"
           />
 
-          <Box>
-            <Typography variant="caption" color="text.secondary">
+          <Box
+            sx={{
+              px: 1.5,
+              py: 1,
+              borderRadius: '8px',
+              bgcolor: '#F7F8FA',
+              border: '1px solid #E5E7EB',
+            }}
+          >
+            <Typography variant="caption" sx={{ color: '#606266' }}>
               保存时会自动调用一次接口校验密钥有效性，校验失败不会覆盖现有配置。
             </Typography>
           </Box>
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={saving} color="inherit">
+      <DialogActions
+        sx={{
+          px: 3,
+          py: 2,
+          gap: 1,
+          bgcolor: '#FAFAFB',
+        }}
+      >
+        <Button
+          onClick={onClose}
+          disabled={saving}
+          variant="outlined"
+          sx={{
+            color: '#606266',
+            borderColor: '#DCDFE6',
+            bgcolor: '#FFFFFF',
+            '&:hover': {
+              bgcolor: '#F2F3F5',
+              borderColor: '#C0C4CC',
+              color: '#191919',
+            },
+          }}
+        >
           取消
         </Button>
         <Button
           onClick={handleSave}
           variant="contained"
           disabled={saving || Boolean(success)}
-          startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <Key />}
+          startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <Key sx={{ fontSize: 17 }} />}
+          sx={{
+            bgcolor: '#07C160',
+            color: '#FFFFFF',
+            '&:hover': {
+              bgcolor: '#06AD56',
+            },
+          }}
         >
           {saving ? '校验并保存中...' : '测试并保存'}
         </Button>

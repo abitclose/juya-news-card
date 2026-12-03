@@ -9,7 +9,6 @@ import {
   ListItemButton,
   ListItemText,
   Tooltip,
-  Chip,
 } from '@mui/material';
 import {
   Search,
@@ -24,7 +23,7 @@ import {
   Apps,
 } from '@mui/icons-material';
 import { type TemplateSummary } from '../templates/client-registry';
-import { DEFAULT_TEMPLATE, THEME_CATEGORIES, type ThemeCategory } from '../templates/catalog';
+import { DEFAULT_TEMPLATE, THEME_CATEGORIES } from '../templates/catalog';
 import { md3Colors } from '../theme/md3-theme';
 
 const FAVORITES_STORAGE_KEY = 'prompt2view_favorites';
@@ -49,7 +48,7 @@ const saveFavorites = (favorites: Set<string>): void => {
   }
 };
 
-const DRAWER_WIDTH = 280;
+const DRAWER_WIDTH = 260;
 
 interface TemplateSelectorProps {
   currentTemplate: string;
@@ -170,290 +169,396 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
   return (
     <Box
       sx={{
-        width: DRAWER_WIDTH,
+        width: '100%',
+        minWidth: DRAWER_WIDTH,
+        height: '100%',
         flexShrink: 0,
         display: 'flex',
         flexDirection: 'column',
-        bgcolor: md3Colors.surface.surfaceContainerLow,
-        borderRight: '1px solid',
-        borderColor: md3Colors.surface.outlineVariant,
+        bgcolor: '#FFFFFF',
+        borderRight: '1px solid #E5E7EB',
         overflow: 'hidden',
       }}
     >
-            {/* Header */}
-            <Box sx={{ p: 2, pb: 1.5 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1 }}>
-                <Style sx={{ color: md3Colors.primary.main, fontSize: 20 }} />
-                <Typography
-                  variant="subtitle2"
-                  sx={{ fontWeight: 500, color: md3Colors.surface.onSurface }}
+      {/* Header + Controls */}
+      <Box
+        sx={{
+          px: 2,
+          pt: 1.75,
+          pb: 1.5,
+          borderBottom: '1px solid #E5E7EB',
+          bgcolor: '#FFFFFF',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.25,
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Style sx={{ color: '#07C160', fontSize: 18 }} />
+          <Typography
+            variant="subtitle2"
+            sx={{ fontWeight: 600, color: '#191919', fontSize: 14 }}
+          >
+            主题
+          </Typography>
+        </Box>
+
+        {/* Segmented Switcher */}
+        <Box
+          role="tablist"
+          aria-label="主题筛选"
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '3px',
+            p: '3px',
+            bgcolor: '#F2F3F5',
+            borderRadius: '8px',
+          }}
+        >
+          <Box
+            component="button"
+            type="button"
+            role="tab"
+            aria-selected={!showFavorites}
+            onClick={() => setShowFavorites(false)}
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 0.5,
+              height: 28,
+              px: 1,
+              border: 'none',
+              borderRadius: '6px',
+              bgcolor: !showFavorites ? '#FFFFFF' : 'transparent',
+              color: !showFavorites ? '#07C160' : '#606266',
+              boxShadow: !showFavorites ? '0 1px 2px rgba(0, 0, 0, 0.06)' : 'none',
+              fontSize: 12,
+              fontWeight: !showFavorites ? 600 : 500,
+              fontFamily: 'inherit',
+              cursor: 'pointer',
+              transition: 'all 0.15s',
+              whiteSpace: 'nowrap',
+              '&:hover': {
+                color: !showFavorites ? '#07C160' : '#191919',
+              },
+            }}
+          >
+            <Apps sx={{ fontSize: 14, color: !showFavorites ? '#07C160' : '#606266' }} />
+            <span>{`全部 (${templateCount})`}</span>
+          </Box>
+          <Box
+            component="button"
+            type="button"
+            role="tab"
+            aria-selected={showFavorites}
+            onClick={() => setShowFavorites(true)}
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 0.5,
+              height: 28,
+              px: 1,
+              border: 'none',
+              borderRadius: '6px',
+              bgcolor: showFavorites ? '#FFFFFF' : 'transparent',
+              color: showFavorites ? '#07C160' : '#606266',
+              boxShadow: showFavorites ? '0 1px 2px rgba(0, 0, 0, 0.06)' : 'none',
+              fontSize: 12,
+              fontWeight: showFavorites ? 600 : 500,
+              fontFamily: 'inherit',
+              cursor: 'pointer',
+              transition: 'all 0.15s',
+              whiteSpace: 'nowrap',
+              '&:hover': {
+                color: showFavorites ? '#07C160' : '#191919',
+              },
+            }}
+          >
+            <Star sx={{ fontSize: 14, color: showFavorites ? '#07C160' : '#606266' }} />
+            <span>{`收藏 (${favorites.size})`}</span>
+          </Box>
+        </Box>
+
+        {/* Search */}
+        <TextField
+          fullWidth
+          size="small"
+          placeholder="搜索主题..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          sx={{
+            '& .MuiOutlinedInput-root': {
+              bgcolor: '#FFFFFF',
+              borderRadius: '6px',
+              fontSize: 13,
+              '& .MuiOutlinedInput-input': {
+                py: '6px',
+                fontSize: 13,
+              },
+            },
+          }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start" sx={{ mr: 0.5 }}>
+                <Search sx={{ fontSize: 16, color: '#909399' }} />
+              </InputAdornment>
+            ),
+            endAdornment: searchQuery ? (
+              <InputAdornment position="end">
+                <IconButton
+                  size="small"
+                  onClick={() => setSearchQuery('')}
+                  edge="end"
+                  aria-label="清空搜索"
                 >
-                  主题
+                  <Close sx={{ fontSize: 15, color: '#909399' }} />
+                </IconButton>
+              </InputAdornment>
+            ) : undefined,
+          }}
+        />
+      </Box>
+
+      {/* Theme List */}
+      <Box sx={{ flex: 1, overflowY: 'auto', bgcolor: '#FFFFFF' }}>
+        {filteredCategories.map(category => {
+          const isExpanded = expandedCategories.has(category.id) || !!searchQuery;
+          const categoryTemplates = category.themeIds.map(id => templates[id]).filter(Boolean);
+          if (categoryTemplates.length === 0) return null;
+
+          return (
+            <Box key={category.id}>
+              {/* Category Header */}
+              <Box
+                component="button"
+                type="button"
+                onClick={() => toggleCategory(category.id)}
+                aria-expanded={isExpanded}
+                sx={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.75,
+                  px: 1.5,
+                  py: 1,
+                  border: 'none',
+                  borderBottom: '1px solid #F2F3F5',
+                  bgcolor: '#FAFAFB',
+                  color: '#191919',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  fontSize: 'inherit',
+                  outline: 'none',
+                  transition: 'background-color 0.15s',
+                  position: 'sticky',
+                  top: 0,
+                  zIndex: 1,
+                  '&:hover': {
+                    bgcolor: '#F2F3F5',
+                  },
+                }}
+              >
+                {isExpanded ? (
+                  <ExpandMore sx={{ fontSize: 16, color: '#606266' }} />
+                ) : (
+                  <ChevronRight sx={{ fontSize: 16, color: '#606266' }} />
+                )}
+                <span className="material-icons" style={{ fontSize: 16, color: '#606266' }}>
+                  {category.icon}
+                </span>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    flex: 1,
+                    fontWeight: 600,
+                    color: '#303133',
+                    fontSize: 12,
+                    letterSpacing: '0.1px',
+                  }}
+                >
+                  {category.name}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: '#909399',
+                    fontSize: 11,
+                    fontWeight: 500,
+                    bgcolor: '#F2F3F5',
+                    px: 0.75,
+                    py: 0.125,
+                    borderRadius: '4px',
+                    lineHeight: 1.4,
+                  }}
+                >
+                  {categoryTemplates.length}
                 </Typography>
               </Box>
-            </Box>
 
-            {/* Tabs */}
-            <Box sx={{ px: 2, pb: 1.5, display: 'flex', gap: 1 }}>
-              <Chip
-                label={`全部（${templateCount}）`}
-                size="small"
-                icon={<Apps sx={{ fontSize: 14 }} />}
-                onClick={() => setShowFavorites(false)}
-                variant={!showFavorites ? 'filled' : 'outlined'}
-                color={!showFavorites ? 'primary' : 'default'}
-                sx={{ cursor: 'pointer' }}
-              />
-              <Chip
-                label={`收藏（${favorites.size}）`}
-                size="small"
-                icon={<Star sx={{ fontSize: 14 }} />}
-                onClick={() => setShowFavorites(true)}
-                variant={showFavorites ? 'filled' : 'outlined'}
-                color={showFavorites ? 'primary' : 'default'}
-                sx={{ cursor: 'pointer' }}
-              />
-            </Box>
+              {/* Template Items */}
+              {isExpanded && (
+                <List dense disablePadding sx={{ py: 0.5, px: 1 }}>
+                  {categoryTemplates.map(template => {
+                    const isActive = currentTemplate === template.id;
+                    const isDisabled = !hasData && template.id !== DEFAULT_TEMPLATE;
 
-            {/* Search */}
-            <Box sx={{ px: 2, pb: 2 }}>
-              <TextField
-                fullWidth
-                size="small"
-                placeholder="搜索主题..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Search sx={{ fontSize: 18, color: md3Colors.surface.onSurfaceVariant }} />
-                    </InputAdornment>
-                  ),
-                  endAdornment: searchQuery && (
-                    <InputAdornment position="end">
-                      <IconButton size="small" onClick={() => setSearchQuery('')} edge="end">
-                        <Close sx={{ fontSize: 16 }} />
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-              />
-            </Box>
-
-            {/* Theme List */}
-            <Box sx={{ flex: 1, overflow: 'auto' }}>
-              {filteredCategories.map(category => {
-                const isExpanded = expandedCategories.has(category.id) || !!searchQuery;
-                const categoryTemplates = category.themeIds.map(id => templates[id]).filter(Boolean);
-                if (categoryTemplates.length === 0) return null;
-
-                return (
-                  <Box key={category.id}>
-                    {/* Category Header */}
-                    <Box
-                      component="button"
-                      type="button"
-                      onClick={() => toggleCategory(category.id)}
-                      aria-expanded={isExpanded}
-                      sx={{
-                        width: '100%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        px: 2,
-                        py: 1.5,
-                        border: 'none',
-                        bgcolor: md3Colors.surface.surfaceContainerLow,
-                        color: md3Colors.surface.onSurface,
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        fontFamily: 'inherit',
-                        fontSize: 'inherit',
-                        outline: 'none',
-                        transition: 'background-color 0.2s',
-                        position: 'sticky',
-                        top: 0,
-                        zIndex: 1,
-                        '&:hover': {
-                          bgcolor: md3Colors.surface.surfaceContainer,
-                        },
-                      }}
-                    >
-                      {isExpanded ? (
-                        <ExpandMore sx={{ fontSize: 18, color: md3Colors.surface.onSurfaceVariant }} />
-                      ) : (
-                        <ChevronRight sx={{ fontSize: 18, color: md3Colors.surface.onSurfaceVariant }} />
-                      )}
-                      <span className="material-icons" style={{ fontSize: 18, color: md3Colors.surface.onSurfaceVariant }}>
-                        {category.icon}
-                      </span>
-                      <Typography
-                        variant="caption"
+                    return (
+                      <ListItemButton
+                        key={template.id}
+                        selected={isActive}
+                        disabled={isDisabled}
+                        onClick={() => handleTemplateClick(template.id)}
                         sx={{
-                          flex: 1,
-                          fontWeight: 500,
-                          color: md3Colors.surface.onSurface,
-                          letterSpacing: '0.1px',
+                          py: 0.875,
+                          px: 1.25,
+                          borderRadius: '8px',
+                          mx: 0,
+                          my: 0.25,
+                          '&.Mui-selected': {
+                            bgcolor: '#E7F8EE',
+                            color: '#04783A',
+                            '&:hover': {
+                              bgcolor: '#D1F2DF',
+                            },
+                          },
+                          '&:hover': {
+                            bgcolor: '#F5F6F7',
+                          },
                         }}
                       >
-                        {category.name}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        sx={{ color: md3Colors.surface.onSurfaceVariant }}
-                      >
-                        {categoryTemplates.length}
-                      </Typography>
-                    </Box>
-
-                    {/* Template Items */}
-                    {isExpanded && (
-                      <List dense disablePadding sx={{ py: 0.5, px: 1 }}>
-                        {categoryTemplates.map(template => {
-                          const isActive = currentTemplate === template.id;
-                          const isDisabled = !hasData && template.id !== DEFAULT_TEMPLATE;
-
-                          return (
-                            <ListItemButton
-                              key={template.id}
-                              selected={isActive}
-                              disabled={isDisabled}
-                              onClick={() => handleTemplateClick(template.id)}
+                        {template.icon && (
+                          <span
+                            className="material-icons"
+                            style={{
+                              fontSize: 17,
+                              marginRight: 10,
+                              color: isActive ? '#07C160' : '#606266',
+                            }}
+                          >
+                            {template.icon}
+                          </span>
+                        )}
+                        <ListItemText
+                          sx={{ my: 0 }}
+                          primary={
+                            <Typography
+                              variant="body2"
+                              noWrap
                               sx={{
-                                py: 1,
-                                borderRadius: 28,
-                                mx: 0.5,
-                                mb: 0.25,
-                                '&.Mui-selected': {
-                                  bgcolor: md3Colors.primary.container,
-                                  color: md3Colors.primary.onContainer,
-                                  '&:hover': {
-                                    bgcolor: '#B8D4FC',
-                                  },
-                                },
+                                fontSize: 13,
+                                fontWeight: isActive ? 600 : 400,
+                                color: isActive ? '#04783A' : '#191919',
+                                lineHeight: 1.35,
+                              }}
+                            >
+                              {template.name}
+                            </Typography>
+                          }
+                          secondary={
+                            <Box
+                              component="button"
+                              type="button"
+                              onClick={(e) => handleCopyId(template.id, e)}
+                              aria-label={`复制 ${template.id}`}
+                              sx={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 0.5,
+                                mt: 0.25,
+                                px: 0.5,
+                                py: 0.125,
+                                ml: -0.5,
+                                borderRadius: '4px',
+                                bgcolor: 'transparent',
+                                color: copiedId === template.id
+                                  ? '#07C160'
+                                  : isActive
+                                    ? '#04783A'
+                                    : '#909399',
+                                fontSize: '0.7rem',
+                                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                                cursor: 'pointer',
+                                border: 'none',
+                                outline: 'none',
+                                transition: 'background-color 0.15s, color 0.15s',
                                 '&:hover': {
-                                  bgcolor: md3Colors.surface.surfaceContainerHigh,
+                                  bgcolor: isActive ? 'rgba(7, 193, 96, 0.12)' : '#EAECEF',
+                                  color: isActive ? '#04783A' : '#303133',
                                 },
                               }}
                             >
-                              {template.icon && (
-                                <span
-                                  className="material-icons"
-                                  style={{
-                                    fontSize: 18,
-                                    marginRight: 12,
-                                    color: isActive ? md3Colors.primary.main : md3Colors.surface.onSurfaceVariant,
-                                  }}
-                                >
-                                  {template.icon}
-                                </span>
+                              {copiedId === template.id ? '已复制' : template.id}
+                              {copiedId === template.id ? (
+                                <Check sx={{ fontSize: 10 }} />
+                              ) : (
+                                <ContentCopy sx={{ fontSize: 10 }} />
                               )}
-                              <ListItemText
-                                primary={
-                                  <Typography
-                                    variant="body2"
-                                    noWrap
-                                    sx={{
-                                      fontWeight: isActive ? 500 : 400,
-                                      color: isActive ? md3Colors.primary.onContainer : md3Colors.surface.onSurface,
-                                    }}
-                                  >
-                                    {template.name}
-                                  </Typography>
-                                }
-                                secondary={
-                                  <Box
-                                    component="button"
-                                    type="button"
-                                    onClick={(e) => handleCopyId(template.id, e)}
-                                    aria-label={`复制 ${template.id}`}
-                                    sx={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: 0.5,
-                                      mt: 0.5,
-                                      px: 0.75,
-                                      py: 0.25,
-                                      borderRadius: 1,
-                                      bgcolor: 'transparent',
-                                      color: copiedId === template.id
-                                        ? '#1E8E3E'
-                                        : md3Colors.surface.onSurfaceVariant,
-                                      fontSize: '0.7rem',
-                                      fontFamily: 'monospace',
-                                      cursor: 'pointer',
-                                      border: 'none',
-                                      outline: 'none',
-                                      transition: 'all 0.15s',
-                                      '&:hover': {
-                                        bgcolor: md3Colors.surface.surfaceContainer,
-                                      },
-                                    }}
-                                  >
-                                    {copiedId === template.id ? '已复制' : template.id}
-                                    {copiedId === template.id ? (
-                                      <Check sx={{ fontSize: 10 }} />
-                                    ) : (
-                                      <ContentCopy sx={{ fontSize: 10 }} />
-                                    )}
-                                  </Box>
-                                }
-                                secondaryTypographyProps={{ component: 'div' }}
-                              />
-                              <Tooltip title={favorites.has(template.id) ? '取消收藏' : '添加到收藏'}>
-                                <IconButton
-                                  size="small"
-                                  onClick={(e) => toggleFavorite(template.id, e)}
-                                  sx={{
-                                    p: 0.5,
-                                    color: favorites.has(template.id) ? '#FFB300' : md3Colors.surface.outlineVariant,
-                                  }}
-                                >
-                                  {favorites.has(template.id) ? (
-                                    <Star sx={{ fontSize: 16 }} />
-                                  ) : (
-                                    <StarBorder sx={{ fontSize: 16 }} />
-                                  )}
-                                </IconButton>
-                              </Tooltip>
-                            </ListItemButton>
-                          );
-                        })}
-                      </List>
-                    )}
-                  </Box>
-                );
-              })}
-
-              {filteredCategories.length === 0 && (
-                <Box
-                  sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    py: 4,
-                    px: 3,
-                    color: md3Colors.surface.onSurfaceVariant,
-                    textAlign: 'center',
-                  }}
-                >
-                  <span
-                    className="material-icons"
-                    style={{ fontSize: 32, marginBottom: 8, opacity: 0.5 }}
-                  >
-                    {showFavorites ? 'star_border' : 'search_off'}
-                  </span>
-                  <Typography variant="body2">
-                    {showFavorites ? '还没有收藏' : '未找到匹配主题'}
-                  </Typography>
-                  {showFavorites && (
-                    <Typography variant="caption" sx={{ mt: 0.5, opacity: 0.7 }}>
-                      点击任意主题右侧的星标即可加入收藏
-                    </Typography>
-                  )}
-                </Box>
+                            </Box>
+                          }
+                          secondaryTypographyProps={{ component: 'div' }}
+                        />
+                        <Tooltip title={favorites.has(template.id) ? '取消收藏' : '添加到收藏'}>
+                          <IconButton
+                            size="small"
+                            onClick={(e) => toggleFavorite(template.id, e)}
+                            sx={{
+                              p: 0.5,
+                              color: favorites.has(template.id) ? '#FA9D3B' : '#C0C4CC',
+                              '&:hover': {
+                                color: '#FA9D3B',
+                                bgcolor: isActive ? 'rgba(7, 193, 96, 0.1)' : '#EAECEF',
+                              },
+                            }}
+                          >
+                            {favorites.has(template.id) ? (
+                              <Star sx={{ fontSize: 15 }} />
+                            ) : (
+                              <StarBorder sx={{ fontSize: 15 }} />
+                            )}
+                          </IconButton>
+                        </Tooltip>
+                      </ListItemButton>
+                    );
+                  })}
+                </List>
               )}
             </Box>
+          );
+        })}
+
+        {filteredCategories.length === 0 && (
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              py: 5,
+              px: 3,
+              color: md3Colors.surface.onSurfaceVariant,
+              textAlign: 'center',
+            }}
+          >
+            <span
+              className="material-icons"
+              style={{ fontSize: 32, marginBottom: 8, opacity: 0.45 }}
+            >
+              {showFavorites ? 'star_border' : 'search_off'}
+            </span>
+            <Typography variant="body2" sx={{ color: '#606266' }}>
+              {showFavorites ? '还没有收藏' : '未找到匹配主题'}
+            </Typography>
+            {showFavorites && (
+              <Typography variant="caption" sx={{ mt: 0.5, color: '#909399' }}>
+                点击任意主题右侧的星标即可加入收藏
+              </Typography>
+            )}
+          </Box>
+        )}
+      </Box>
     </Box>
   );
 };
