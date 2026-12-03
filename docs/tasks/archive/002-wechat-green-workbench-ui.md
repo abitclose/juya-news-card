@@ -2,10 +2,10 @@
 
 > **任务编号**：`docs/tasks/002-wechat-green-workbench-ui.md`  
 > **所属专题**：无（独立任务）  
-> **任务状态**：`待评审 (Ready for Review)`  
+> **任务状态**：`已完成 (Completed)`  
 > **涉及模块**：`src/theme/md3-theme.ts`、`src/App.tsx`、`src/components/TemplateSelector.tsx`、`src/components/GlobalSettingsDrawer.tsx`、`src/components/ApiKeyDialog.tsx`、`app/layout.tsx`  
 > **初始基线**：Commit `61b5893`  
-> **交付基线**：待锁定（实施完成且验证全绿后由 `./task finish 002` 自动写入）  
+> **交付基线**：Commit `82e23d4a` (2026-12-03)  
 > **创建时间**：2026-12-03  
 > **负责人 / Agent**：Antigravity  
 
