@@ -2,8 +2,11 @@ import type { GeneratedContent } from '../types';
 
 export type CanvasPresetId = 'pc-16-9' | 'xhs-3-4' | 'mobile-9-16' | 'square-1-1';
 export type IconDisplayMode = 'icon' | 'number-pad' | 'number';
+export type MobileFrameMode = 'full-bleed' | 'framed';
 export type GalleryColumnsMode = 'auto' | 1 | 2 | 3;
 export type CanvasZoomPreset = 'fit' | 0.25 | 0.33 | 0.5 | 0.75 | 1;
+
+export const DEFAULT_MOBILE_FRAME_MODE: MobileFrameMode = 'full-bleed';
 
 export const CANVAS_ZOOM_PRESETS: readonly CanvasZoomPreset[] = [
   'fit',
@@ -78,6 +81,7 @@ export const CANVAS_PRESET_LIST: CanvasPreset[] = [
 export interface CardRenderOptions {
   presetId?: CanvasPresetId;
   iconMode?: IconDisplayMode;
+  mobileFrameMode?: MobileFrameMode;
   showMainTitle?: boolean;
   showPageBadge?: boolean;
   cardNumberStart?: number;
@@ -89,6 +93,7 @@ export interface CardRenderOptions {
 export interface ResolvedCardRenderOptions {
   preset: CanvasPreset;
   iconMode: IconDisplayMode;
+  mobileFrameMode: MobileFrameMode;
   showMainTitle: boolean;
   showPageBadge: boolean;
   cardNumberStart: number;
@@ -114,11 +119,19 @@ export function normalizeIconDisplayMode(mode?: unknown): IconDisplayMode {
   return 'icon';
 }
 
+export function normalizeMobileFrameMode(mode?: unknown): MobileFrameMode {
+  if (mode === 'framed') {
+    return 'framed';
+  }
+  return DEFAULT_MOBILE_FRAME_MODE;
+}
+
 export function resolveCardRenderOptions(
   options?: CardRenderOptions
 ): ResolvedCardRenderOptions {
   const preset = resolveCanvasPreset(options?.presetId);
   const iconMode = normalizeIconDisplayMode(options?.iconMode);
+  const mobileFrameMode = normalizeMobileFrameMode(options?.mobileFrameMode);
   const showMainTitle =
     options?.showMainTitle !== undefined ? Boolean(options.showMainTitle) : true;
   const showPageBadge =
@@ -145,6 +158,7 @@ export function resolveCardRenderOptions(
   return {
     preset,
     iconMode,
+    mobileFrameMode,
     showMainTitle,
     showPageBadge,
     cardNumberStart,
@@ -246,42 +260,118 @@ export function buildCanvasOverrideCss(
   }
 
   if (options.preset.isMobile) {
+    const isSquare = options.preset.id === 'square-1-1';
+    const isFramed = options.mobileFrameMode === 'framed';
+
     rules.push(
       `${scope} > div:first-child {\n` +
         `  width: ${options.preset.width}px !important;\n` +
         `  height: ${options.preset.height}px !important;\n` +
         `  max-width: none !important;\n` +
         `  max-height: none !important;\n` +
+        `  overflow: hidden !important;\n` +
         `}`
     );
     rules.push(
-      `${scope} .main-container {\n` +
+      `${scope} > div:first-child > div,\n${scope} .main-container {\n` +
         `  width: 100% !important;\n` +
         `  height: 100% !important;\n` +
+        `  min-height: 100% !important;\n` +
+        `  max-width: none !important;\n` +
+        `  max-height: none !important;\n` +
         `  box-sizing: border-box !important;\n` +
-        `  padding: 72px 56px 96px !important;\n` +
+        `  display: flex !important;\n` +
+        `  flex-direction: column !important;\n` +
+        `  justify-content: stretch !important;\n` +
+        `  align-items: stretch !important;\n` +
+        `  padding: ${isFramed ? (isSquare ? '28px' : '36px') : '0px'} !important;\n` +
         `}`
     );
     rules.push(
       `${scope} .content-wrapper {\n` +
         `  width: 100% !important;\n` +
-        `  max-width: 968px !important;\n` +
+        `  height: 100% !important;\n` +
+        `  max-width: none !important;\n` +
+        `  max-height: none !important;\n` +
+        `  flex: 1 1 auto !important;\n` +
+        `  display: flex !important;\n` +
+        `  flex-direction: column !important;\n` +
+        `  justify-content: stretch !important;\n` +
+        `  align-items: stretch !important;\n` +
+        `  gap: ${options.showMainTitle ? '20px' : '0px'} !important;\n` +
         `}`
     );
+    if (options.showMainTitle) {
+      rules.push(
+        `${scope} h1,\n${scope} .main-title,\n${scope} .title-effect {\n` +
+          `  font-size: ${isSquare ? '26px' : '30px'} !important;\n` +
+          `  line-height: 1.3 !important;\n` +
+          `  white-space: normal !important;\n` +
+          `  text-align: center !important;\n` +
+          `  max-width: 100% !important;\n` +
+          `  word-break: break-word !important;\n` +
+          `  margin: ${isFramed ? '4px 0 0 0' : '28px 48px 0 48px'} !important;\n` +
+          `  flex: 0 0 auto !important;\n` +
+          `  opacity: 0.85;\n` +
+          `}`
+      );
+    }
     rules.push(
-      `${scope} h1,\n${scope} .main-title,\n${scope} .title-effect {\n` +
-        `  white-space: normal !important;\n` +
-        `  text-align: center !important;\n` +
-        `  max-width: 100% !important;\n` +
-        `  word-break: break-word !important;\n` +
-        `}`
-    );
-    rules.push(
-      `${scope} .card-width-2col,\n${scope} .card-width-2col-wide,\n${scope} .card-width-3col,\n${scope} .card-width-4col,\n${scope} .card-item {\n` +
+      `${scope} .card-zone,\n${scope} .cards-container,\n${scope} .card-grid,\n${scope} [style*="--container-gap"] {\n` +
         `  width: 100% !important;\n` +
-        `  max-width: 100% !important;\n` +
+        `  height: 100% !important;\n` +
+        `  max-width: none !important;\n` +
+        `  max-height: none !important;\n` +
+        `  flex: 1 1 auto !important;\n` +
+        `  display: flex !important;\n` +
+        `  flex-direction: column !important;\n` +
+        `  align-items: stretch !important;\n` +
+        `  justify-content: stretch !important;\n` +
+        `  grid-template-columns: 1fr !important;\n` +
+        `  gap: 0px !important;\n` +
+        `  margin: 0 !important;\n` +
+        `  padding: 0 !important;\n` +
+        `}`
+    );
+    rules.push(
+      `${scope} .card-width-2col,\n${scope} .card-width-2col-wide,\n${scope} .card-width-3col,\n${scope} .card-width-4col,\n${scope} .card-item,\n${scope} [style*="--container-gap"] > div:first-child {\n` +
+        `  width: 100% !important;\n` +
+        `  height: 100% !important;\n` +
         `  min-width: 0 !important;\n` +
-        `  flex: 1 1 100% !important;\n` +
+        `  min-height: 0 !important;\n` +
+        `  max-width: none !important;\n` +
+        `  max-height: none !important;\n` +
+        `  flex: 1 1 auto !important;\n` +
+        `  box-sizing: border-box !important;\n` +
+        `  display: flex !important;\n` +
+        `  flex-direction: column !important;\n` +
+        `  justify-content: center !important;\n` +
+        `  padding: ${isSquare ? '56px 56px 96px' : '72px 72px 144px'} !important;\n` +
+        (isFramed
+          ? `  border-radius: 28px !important;\n  margin: 0 !important;\n`
+          : `  border-radius: 0 !important;\n  box-shadow: none !important;\n  border: none !important;\n  margin: 0 !important;\n`) +
+        `}`
+    );
+    rules.push(
+      `${scope} .card-item .material-icons,\n${scope} .card-item .material-symbols-rounded,\n${scope} [style*="--container-gap"] > div .material-icons,\n${scope} [style*="--container-gap"] > div .material-symbols-rounded {\n` +
+        `  font-size: ${isSquare ? '56px' : '68px'} !important;\n` +
+        `  line-height: 1.1 !important;\n` +
+        `}`
+    );
+    rules.push(
+      `${scope} .card-item h3,\n${scope} .card-item .js-title,\n${scope} .card-item .card-title,\n${scope} [style*="--container-gap"] > div h3 {\n` +
+        `  font-size: ${isSquare ? '46px' : '54px'} !important;\n` +
+        `  line-height: 1.25 !important;\n` +
+        `  white-space: normal !important;\n` +
+        `  word-break: break-word !important;\n` +
+        `  margin-bottom: ${isSquare ? '20px' : '28px'} !important;\n` +
+        `}`
+    );
+    rules.push(
+      `${scope} .card-item .js-desc,\n${scope} .card-item p,\n${scope} [style*="--container-gap"] > div p {\n` +
+        `  font-size: ${isSquare ? '34px' : '40px'} !important;\n` +
+        `  line-height: 1.7 !important;\n` +
+        `  word-break: break-word !important;\n` +
         `}`
     );
   }
@@ -291,7 +381,7 @@ export function buildCanvasOverrideCss(
       `${scope} .p2v-page-badge {\n` +
         `  position: absolute;\n` +
         `  left: 50%;\n` +
-        `  bottom: 32px;\n` +
+        `  bottom: 40px;\n` +
         `  transform: translateX(-50%);\n` +
         `  z-index: 50;\n` +
         `  padding: 8px 20px;\n` +

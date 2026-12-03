@@ -6,6 +6,7 @@ import {
   CANVAS_PRESET_LIST,
   CANVAS_ZOOM_PRESETS,
   DEFAULT_CANVAS_PRESET_ID,
+  DEFAULT_MOBILE_FRAME_MODE,
   DEFAULT_MOBILE_ZOOM_PRESET,
   DEFAULT_PC_ZOOM_PRESET,
   applyRenderOptionsToContent,
@@ -13,6 +14,7 @@ import {
   formatCardNumber,
   formatPageBadgeText,
   normalizeIconDisplayMode,
+  normalizeMobileFrameMode,
   resolveCanvasPreset,
   resolveCardRenderOptions,
   sanitizeExportFilenameSegment,
@@ -84,6 +86,15 @@ test('resolveCanvasPreset and normalizeIconDisplayMode safely fall back on inval
   assert.equal(normalizeIconDisplayMode('number'), 'number');
   assert.equal(normalizeIconDisplayMode('invalid'), 'icon');
   assert.equal(normalizeIconDisplayMode(undefined), 'icon');
+
+  assert.equal(DEFAULT_MOBILE_FRAME_MODE, 'full-bleed');
+  assert.equal(normalizeMobileFrameMode('full-bleed'), 'full-bleed');
+  assert.equal(normalizeMobileFrameMode('framed'), 'framed');
+  assert.equal(normalizeMobileFrameMode('invalid'), 'full-bleed');
+  assert.equal(normalizeMobileFrameMode(undefined), 'full-bleed');
+  assert.equal(normalizeMobileFrameMode(null), 'full-bleed');
+  assert.equal(resolveCardRenderOptions().mobileFrameMode, 'full-bleed');
+  assert.equal(resolveCardRenderOptions({ mobileFrameMode: 'framed' }).mobileFrameMode, 'framed');
 });
 
 test('applyRenderOptionsToContent handles icon, number-pad, number, and cardNumberStart', () => {
@@ -188,4 +199,46 @@ test('buildCanvasOverrideCss emits targeted rules for number modes, hidden title
   assert.match(mobileCss, /\.main-container/);
   assert.match(mobileCss, /\.card-width-3col/);
   assert.match(mobileCss, /\.p2v-page-badge/);
+});
+
+test('buildCanvasOverrideCss supports full-bleed, framed, and square-1-1 mobile full-canvas layouts', () => {
+  const xhsFullBleedCss = buildCanvasOverrideCss(
+    resolveCardRenderOptions({
+      presetId: 'xhs-3-4',
+      mobileFrameMode: 'full-bleed',
+      showMainTitle: false,
+    })
+  );
+  assert.match(xhsFullBleedCss, /max-height:\s*none\s*!important/);
+  assert.match(xhsFullBleedCss, /\[style\*="--container-gap"\]/);
+  assert.match(xhsFullBleedCss, /border-radius:\s*0\s*!important/);
+  assert.match(xhsFullBleedCss, /border:\s*none\s*!important/);
+  assert.match(xhsFullBleedCss, /padding:\s*72px 72px 144px\s*!important/);
+  assert.match(xhsFullBleedCss, /grid-template-columns:\s*1fr\s*!important/);
+  assert.match(xhsFullBleedCss, /\.card-item h3/);
+  assert.match(xhsFullBleedCss, /font-size:\s*54px\s*!important/);
+  assert.match(xhsFullBleedCss, /\.card-item \.js-desc/);
+  assert.match(xhsFullBleedCss, /font-size:\s*40px\s*!important/);
+
+  const xhsFramedCss = buildCanvasOverrideCss(
+    resolveCardRenderOptions({
+      presetId: 'xhs-3-4',
+      mobileFrameMode: 'framed',
+      showMainTitle: true,
+    })
+  );
+  assert.match(xhsFramedCss, /padding:\s*36px\s*!important/);
+  assert.match(xhsFramedCss, /border-radius:\s*28px\s*!important/);
+  assert.equal(xhsFramedCss.includes('border: none !important'), false);
+
+  const squareCss = buildCanvasOverrideCss(
+    resolveCardRenderOptions({
+      presetId: 'square-1-1',
+      mobileFrameMode: 'full-bleed',
+      showMainTitle: true,
+    })
+  );
+  assert.match(squareCss, /padding:\s*56px 56px 96px\s*!important/);
+  assert.match(squareCss, /font-size:\s*46px\s*!important/);
+  assert.match(squareCss, /font-size:\s*34px\s*!important/);
 });
