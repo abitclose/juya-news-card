@@ -73,6 +73,7 @@ const App: React.FC = () => {
   const [scale, setScale] = useState(0.5);
   const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE);
   const [currentTemplate, setCurrentTemplate] = useState<TemplateConfig | null>(null);
+  const [templateLoading, setTemplateLoading] = useState(false);
   const [templateLoadError, setTemplateLoadError] = useState<string | null>(null);
   const [selectedMockIndex, setSelectedMockIndex] = useState<number | null>(defaultMockIndex);
   const [showSidebar, setShowSidebar] = useState(true);
@@ -127,19 +128,21 @@ const App: React.FC = () => {
 
   useEffect(() => {
     let canceled = false;
+    setTemplateLoading(true);
     setTemplateLoadError(null);
-    setCurrentTemplate(null);
 
     loadTemplateConfig(templateId)
       .then(template => {
         if (canceled) return;
         setCurrentTemplate(template);
+        setTemplateLoading(false);
       })
       .catch(error => {
         if (canceled) return;
         const message = error instanceof Error ? error.message : String(error);
         console.error(`Failed to load template "${templateId}":`, error);
         setTemplateLoadError(message);
+        setTemplateLoading(false);
       });
 
     return () => {
@@ -184,8 +187,12 @@ const App: React.FC = () => {
   }, [globalSettings.llm.baseURL, backendConfigRefresh]);
 
   const currentTemplateSummary = templateSummaries[templateId];
-  const templateDisplayName = currentTemplate?.name || currentTemplateSummary?.name || templateId;
-  const canDownloadCurrentTemplate = Boolean(currentTemplate?.downloadable);
+  const isCurrentTemplateReady = Boolean(currentTemplate && currentTemplate.id === templateId && !templateLoading);
+  const templateDisplayName =
+    (isCurrentTemplateReady ? currentTemplate?.name : undefined) ||
+    currentTemplateSummary?.name ||
+    templateId;
+  const canDownloadCurrentTemplate = Boolean(isCurrentTemplateReady && currentTemplate?.downloadable);
 
   useEffect(() => {
     const handleResize = () => {
@@ -291,7 +298,7 @@ const App: React.FC = () => {
 
   const handleDownload = async () => {
     if (!data) return;
-    if (!currentTemplate) {
+    if (!currentTemplate || currentTemplate.id !== templateId || templateLoading) {
       alert('模板仍在加载，请稍后重试。');
       return;
     }
@@ -319,7 +326,7 @@ const App: React.FC = () => {
 
   const handleDownloadImage = async () => {
     if (!data) return;
-    if (!currentTemplate) {
+    if (!currentTemplate || currentTemplate.id !== templateId || templateLoading) {
       alert('模板仍在加载，请稍后重试。');
       return;
     }
@@ -762,6 +769,7 @@ const App: React.FC = () => {
             <Paper
               elevation={0}
               sx={{
+                position: 'relative',
                 width: 1920 * scale,
                 height: 1080 * scale,
                 borderRadius: 0,
@@ -770,34 +778,78 @@ const App: React.FC = () => {
                 borderColor: md3Colors.surface.outlineVariant,
                 bgcolor: md3Colors.surface.surfaceContainerLowest,
               }}
-          >
-            {currentTemplate ? (
-              <Canvas
-                data={data}
-                template={currentTemplate}
-                scale={scale}
-                bottomReservedPx={globalSettings.bottomReservedPx}
-              />
-            ) : (
-              <Box
-                sx={{
-                  width: '100%',
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: md3Colors.surface.onSurfaceVariant,
-                  flexDirection: 'column',
-                  gap: 1,
-                }}
-              >
-                <CircularProgress size={22} />
-                <Typography variant="caption">
-                  {templateLoadError ? `模板加载失败：${templateLoadError}` : '正在加载模板...'}
-                </Typography>
-              </Box>
-            )}
-          </Paper>
+            >
+              {templateLoadError && !templateLoading ? (
+                <Box
+                  sx={{
+                    width: '100%',
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: md3Colors.surface.onSurfaceVariant,
+                    flexDirection: 'column',
+                    gap: 1,
+                    px: 3,
+                    textAlign: 'center',
+                  }}
+                >
+                  <Typography variant="caption" color="error">
+                    {`模板加载失败：${templateLoadError}`}
+                  </Typography>
+                </Box>
+              ) : currentTemplate ? (
+                <>
+                  <Canvas
+                    data={data}
+                    template={currentTemplate}
+                    scale={scale}
+                    bottomReservedPx={globalSettings.bottomReservedPx}
+                  />
+                  {templateLoading && (
+                    <Box
+                      sx={{
+                        position: 'absolute',
+                        top: 12,
+                        right: 12,
+                        zIndex: 10,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 1,
+                        px: 1.5,
+                        py: 0.75,
+                        borderRadius: 999,
+                        bgcolor: 'rgba(255, 255, 255, 0.9)',
+                        color: md3Colors.surface.onSurfaceVariant,
+                        border: '1px solid',
+                        borderColor: md3Colors.surface.outlineVariant,
+                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      <CircularProgress size={14} />
+                      <Typography variant="caption">正在切换模板...</Typography>
+                    </Box>
+                  )}
+                </>
+              ) : (
+                <Box
+                  sx={{
+                    width: '100%',
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: md3Colors.surface.onSurfaceVariant,
+                    flexDirection: 'column',
+                    gap: 1,
+                  }}
+                >
+                  <CircularProgress size={22} />
+                  <Typography variant="caption">正在加载模板...</Typography>
+                </Box>
+              )}
+            </Paper>
         </Box>
       </Box>
 

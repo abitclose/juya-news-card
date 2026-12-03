@@ -1,5 +1,5 @@
 import metaJson from './meta.json';
-import { TEMPLATES } from './index';
+import { TEMPLATE_LOADERS } from './client-loaders';
 import type { TemplateConfig } from './types';
 export { DEFAULT_TEMPLATE } from './catalog';
 
@@ -52,15 +52,36 @@ export function getTemplateIds(): string[] {
   return Object.keys(TEMPLATE_SUMMARIES);
 }
 
-export async function loadTemplateConfig(templateId: string): Promise<TemplateConfig> {
+const templatePromiseCache = new Map<string, Promise<TemplateConfig>>();
+
+export function loadTemplateConfig(templateId: string): Promise<TemplateConfig> {
   const summary = TEMPLATE_SUMMARIES[templateId];
-  const template = TEMPLATES[templateId];
-  if (!summary || !template) {
-    throw new Error(`未知模板 ID：${templateId}`);
+  const loader = TEMPLATE_LOADERS[templateId];
+  if (!summary || !loader) {
+    return Promise.reject(new Error(`未知模板 ID：${templateId}`));
   }
 
-  return {
-    ...summary,
-    ...template,
-  };
+  const cached = templatePromiseCache.get(templateId);
+  if (cached) {
+    return cached;
+  }
+
+  const pending = Promise.resolve()
+    .then(() => loader())
+    .then((template) => {
+      if (!template) {
+        throw new Error(`模板加载失败：${templateId}`);
+      }
+      return {
+        ...summary,
+        ...template,
+      };
+    })
+    .catch((error) => {
+      templatePromiseCache.delete(templateId);
+      throw error;
+    });
+
+  templatePromiseCache.set(templateId, pending);
+  return pending;
 }
