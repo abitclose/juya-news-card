@@ -9,19 +9,23 @@ import {
   Chip,
   IconButton,
   Tooltip,
+  Tabs,
+  Tab,
+  Divider,
 } from '@mui/material';
 import {
   AutoAwesome,
   Download,
-  Refresh,
   Style,
   CheckCircle,
-  ChevronRight,
   ContentCopy,
+  Check,
   PlayArrow,
   Key,
   Tune,
   Image as ImageIcon,
+  ViewSidebar,
+  EditNote,
 } from '@mui/icons-material';
 import { generateCardContent } from './services/openaiService';
 import {
@@ -52,8 +56,8 @@ import { useAppKeyboardShortcuts } from './hooks/use-app-keyboard-shortcuts';
 import { useCdnIconList } from './hooks/use-cdn-icon-list';
 import mockData from '../tests/mock-data.json';
 
-const SIDEBAR_WIDTH = 360;
-const TEMPLATE_SELECTOR_WIDTH = 280;
+const SIDEBAR_WIDTH = 352;
+const TEMPLATE_PANEL_WIDTH = 260;
 const MOCK_SCENARIOS = mockData as GeneratedContent[];
 const EXAMPLE_TEXT = `DeepSeek-V3 是一款拥有 6710 亿参数的混合专家（MoE）语言模型，每 token 激活参数为 370 亿。它在高达 14.8 万亿 token 的数据集上进行了训练。在训练过程中，采用多头潜在注意力机制（MLA）来提高推理效率，并利用 DeepSeekMoE 架构进行具有辅助无损负载均衡的训练。
 DeepSeek-V3 在多个基准测试中表现出色，性能与某些顶尖的闭源模型相当。在数学代码、长文本处理等领域有显著优势。
@@ -64,6 +68,7 @@ const App: React.FC = () => {
   const defaultMockIndex = MOCK_SCENARIOS.length > 6 ? 6 : MOCK_SCENARIOS.length > 0 ? 0 : null;
   const [inputText, setInputText] = useState('');
   const [generatedText, setGeneratedText] = useState('');
+  const [editorTab, setEditorTab] = useState<'input' | 'markdown'>('input');
   const [loading, setLoading] = useState(false);
   const [downloadingHtml, setDownloadingHtml] = useState(false);
   const [downloadingImage, setDownloadingImage] = useState(false);
@@ -76,7 +81,9 @@ const App: React.FC = () => {
   const [templateLoading, setTemplateLoading] = useState(false);
   const [templateLoadError, setTemplateLoadError] = useState<string | null>(null);
   const [selectedMockIndex, setSelectedMockIndex] = useState<number | null>(defaultMockIndex);
+  const [showTemplatePanel, setShowTemplatePanel] = useState(true);
   const [showSidebar, setShowSidebar] = useState(true);
+  const [copiedTemplateId, setCopiedTemplateId] = useState(false);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
   const [globalSettings, setGlobalSettings] = useState<AppGlobalSettings>(() => loadGlobalSettings());
   const [backendLlmConfig, setBackendLlmConfig] = useState<BackendLlmRuntimeConfig | null>(null);
@@ -195,18 +202,41 @@ const App: React.FC = () => {
   const canDownloadCurrentTemplate = Boolean(isCurrentTemplateReady && currentTemplate?.downloadable);
 
   useEffect(() => {
-    const handleResize = () => {
-      if (containerRef.current) {
-        const availableWidth = containerRef.current.clientWidth - 48;
-        const baseWidth = 1920;
-        const newScale = Math.min(availableWidth / baseWidth, 1);
-        setScale(newScale);
-      }
+    const updateScale = () => {
+      const container = containerRef.current;
+      if (!container) return;
+      const availableWidth = Math.max(container.clientWidth - 48, 240);
+      const availableHeight = Math.max(container.clientHeight - 48, 135);
+      const newScale = Math.max(0.2, Math.min(availableWidth / 1920, availableHeight / 1080, 1));
+      setScale(newScale);
     };
-    window.addEventListener('resize', handleResize);
-    handleResize();
-    return () => window.removeEventListener('resize', handleResize);
+
+    updateScale();
+    const container = containerRef.current;
+    let resizeObserver: ResizeObserver | null = null;
+    if (container && typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        updateScale();
+      });
+      resizeObserver.observe(container);
+    }
+
+    window.addEventListener('resize', updateScale);
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', updateScale);
+    };
   }, []);
+
+  const handleCopyTemplateId = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(templateId);
+      setCopiedTemplateId(true);
+      window.setTimeout(() => setCopiedTemplateId(false), 1800);
+    } catch (error) {
+      console.error('Failed to copy template id:', error);
+    }
+  }, [templateId]);
 
   const resolveIcons = useCallback((content: GeneratedContent | null) => {
     if (!content) return content;
@@ -246,6 +276,7 @@ const App: React.FC = () => {
       const result = await generateCardContent(inputText, { baseURL: globalSettings.llm.baseURL });
       setData(resolveIcons(result));
       setSelectedMockIndex(null);
+      setEditorTab('markdown');
     } catch (error) {
       console.error(error);
       const message = error instanceof Error ? error.message : String(error);
@@ -373,483 +404,719 @@ const App: React.FC = () => {
   };
 
   return (
-    <Box sx={{
-      display: 'flex',
-      height: '100vh',
-      bgcolor: md3Colors.surface.surface,
-      overflow: 'hidden'
-    }}>
-      {/* 主题选择器 */}
-      <TemplateSelector
-        currentTemplate={templateId}
-        onTemplateChange={setTemplateId}
-        hasData={!!data}
-        templates={templateSummaries}
-      />
-
-      {/* 输入侧边栏 */}
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100vh',
+        bgcolor: md3Colors.surface.surface,
+        overflow: 'hidden',
+      }}
+    >
+      {/* 顶部全局导航栏 */}
       <Box
         sx={{
-          width: showSidebar ? SIDEBAR_WIDTH : 0,
+          height: 52,
           flexShrink: 0,
-          bgcolor: md3Colors.surface.surfaceContainerLow,
-          borderRight: '1px solid',
-          borderColor: md3Colors.surface.outlineVariant,
+          bgcolor: '#FFFFFF',
+          borderBottom: '1px solid #E5E7EB',
+          px: 2,
           display: 'flex',
-          flexDirection: 'column',
-          transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-          overflow: 'hidden',
+          alignItems: 'center',
+          gap: 1.5,
         }}
       >
-        {showSidebar && (
-          <>
-            {/* Header */}
-            <Box sx={{ p: 2, pb: 1.5 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Box
-                  sx={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 2,
-                    bgcolor: md3Colors.primary.main,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Style sx={{ color: '#FFFFFF', fontSize: 22 }} />
-                </Box>
-                <Box>
-                  <Typography
-                    variant="subtitle2"
-                    sx={{ fontWeight: 500, color: md3Colors.surface.onSurface }}
-                  >
-                    NewsCard AI
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    sx={{ color: md3Colors.surface.onSurfaceVariant }}
-                  >
-                    可视化摘要生成器
-                  </Typography>
-                </Box>
-              </Box>
-            </Box>
-
-            {/* 输入区 - 占据剩余空间 */}
-            <Box sx={{
-              px: 2,
-              py: 2,
-              flex: '1 1 0',
+        {/* 左侧：品牌标识与面板折叠控制 */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexShrink: 0 }}>
+          <Box
+            sx={{
+              width: 30,
+              height: 30,
+              borderRadius: 1.5,
+              bgcolor: '#07C160',
               display: 'flex',
-              flexDirection: 'column',
-              gap: 1,
-              minHeight: 0,
-              overflow: 'hidden',
-            }}>
-              {/* Input Text - 占一半 */}
-              <Box sx={{ flex: '1 1 0', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, py: 0.5 }}>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontWeight: 500,
-                      color: md3Colors.surface.onSurfaceVariant,
-                      letterSpacing: '0.5px',
-                    }}
-                  >
-                    输入文本
-                  </Typography>
-                  <Box sx={{ flex: 1 }} />
-                  <Chip
-                    label="示例"
-                    size="small"
-                    onClick={() => { setInputText(EXAMPLE_TEXT); setSelectedMockIndex(null); }}
-                    sx={{ cursor: 'pointer', height: 24, fontSize: 12 }}
-                  />
-                  <Chip
-                    label="清空"
-                    size="small"
-                    variant="outlined"
-                    onClick={() => { setInputText(''); setGeneratedText(''); setData(null); setSelectedMockIndex(null); }}
-                    sx={{ cursor: 'pointer', height: 24, fontSize: 12 }}
-                  />
-                  <Chip
-                    label="生成"
-                    size="small"
-                    color="primary"
-                    icon={loading ? <CircularProgress size={14} color="inherit" /> : <AutoAwesome sx={{ fontSize: 14 }} />}
-                    onClick={handleGenerate}
-                    disabled={loading || !inputText.trim()}
-                    sx={{ cursor: 'pointer', height: 24, fontSize: 12, minWidth: 80 }}
-                  />
-                </Box>
-                <TextField
-                  multiline
-                  fullWidth
-                  placeholder="在此粘贴文章或文本..."
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  sx={{
-                    flex: 1,
-                    '& .MuiInputBase-root': {
-                      height: '100%',
-                      fontSize: 12,
-                      lineHeight: 1.5,
-                      alignItems: 'flex-start',
-                      p: 0,
-                    },
-                    '& .MuiInputBase-input': {
-                      height: '100% !important',
-                      overflow: 'auto !important',
-                      resize: 'none',
-                      p: 1.5,
-                      boxSizing: 'border-box',
-                    },
-                  }}
-                  inputProps={{
-                    style: { overflow: 'auto' }
-                  }}
-                />
-              </Box>
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Style sx={{ color: '#FFFFFF', fontSize: 18 }} />
+          </Box>
+          <Typography
+            variant="subtitle1"
+            sx={{
+              fontWeight: 600,
+              fontSize: 15,
+              color: '#191919',
+              letterSpacing: '-0.1px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            NewsCard AI
+          </Typography>
+        </Box>
 
-              {/* Generated Text - 占一半 */}
-              <Box sx={{ flex: '1 1 0', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, py: 0.5 }}>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontWeight: 500,
-                      color: md3Colors.surface.onSurfaceVariant,
-                      letterSpacing: '0.5px',
-                    }}
-                  >
-                    生成内容
-                  </Typography>
-                  <Box sx={{ flex: 1 }} />
-                  <Chip
-                    label="应用"
-                    size="small"
-                    color="primary"
-                    variant="outlined"
-                    icon={<PlayArrow sx={{ fontSize: 14 }} />}
-                    onClick={handleApply}
-                    disabled={!generatedText.trim()}
-                    sx={{ cursor: 'pointer', height: 24, fontSize: 12 }}
-                  />
-                </Box>
-                <TextField
-                  multiline
-                  fullWidth
-                  placeholder="生成的内容将显示在这里..."
-                  value={generatedText}
-                  onChange={(e) => setGeneratedText(e.target.value)}
-                  sx={{
-                    flex: 1,
-                    '& .MuiInputBase-root': {
-                      height: '100%',
-                      fontSize: 12,
-                      lineHeight: 1.5,
-                      alignItems: 'flex-start',
-                      bgcolor: md3Colors.surface.surfaceContainer,
-                      fontFamily: 'monospace',
-                      p: 0,
-                    },
-                    '& .MuiInputBase-input': {
-                      height: '100% !important',
-                      overflow: 'auto !important',
-                      resize: 'none',
-                      p: 1.5,
-                      boxSizing: 'border-box',
-                    },
-                  }}
-                  inputProps={{
-                    style: { overflow: 'auto' }
-                  }}
-                />
-              </Box>
-            </Box>
+        <Divider orientation="vertical" flexItem sx={{ my: 1.5, borderColor: '#E5E7EB' }} />
 
-            {/* 底部固定区域 */}
-            <Box sx={{ borderTop: '1px solid', borderColor: md3Colors.surface.outlineVariant }}>
-              {/* Mock Scenarios */}
-              <Box sx={{ px: 2, py: 1.5 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    fontWeight: 500,
-                    color: md3Colors.surface.onSurfaceVariant,
-                    mb: 1,
-                    display: 'block',
-                    letterSpacing: '0.5px',
-                  }}
-                >
-                  示例数据：点击查看不同卡片数量效果。
-                </Typography>
-                <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                  {MOCK_SCENARIOS.map((item, index) => (
-                    <Chip
-                      key={index}
-                      label={`${item.cards.length} 张卡片`}
-                      size="small"
-                      variant={selectedMockIndex === index ? 'filled' : 'outlined'}
-                      color={selectedMockIndex === index ? 'primary' : 'default'}
-                      onClick={() => handleSelectMock(index)}
-                      sx={{ cursor: 'pointer' }}
-                    />
-                  ))}
-                </Box>
-              </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+          <Tooltip title={showTemplatePanel ? '收起主题库' : '展开主题库'}>
+            <IconButton
+              size="small"
+              onClick={() => setShowTemplatePanel(prev => !prev)}
+              aria-label={showTemplatePanel ? '收起主题库' : '展开主题库'}
+              sx={{
+                width: 30,
+                height: 30,
+                bgcolor: showTemplatePanel ? '#E7F8EE' : 'transparent',
+                color: showTemplatePanel ? '#04783A' : '#606266',
+                '&:hover': {
+                  bgcolor: showTemplatePanel ? '#D1F2DF' : '#F2F3F5',
+                },
+              }}
+            >
+              <ViewSidebar sx={{ fontSize: 18 }} />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={showSidebar ? '收起编辑栏' : '展开编辑栏'}>
+            <IconButton
+              size="small"
+              onClick={() => setShowSidebar(prev => !prev)}
+              aria-label={showSidebar ? '收起编辑栏' : '展开编辑栏'}
+              sx={{
+                width: 30,
+                height: 30,
+                bgcolor: showSidebar ? '#E7F8EE' : 'transparent',
+                color: showSidebar ? '#04783A' : '#606266',
+                '&:hover': {
+                  bgcolor: showSidebar ? '#D1F2DF' : '#F2F3F5',
+                },
+              }}
+            >
+              <EditNote sx={{ fontSize: 19 }} />
+            </IconButton>
+          </Tooltip>
+        </Box>
 
-              {/* Download 按钮 */}
-              <Box sx={{ p: 2, pt: 1, display: 'flex', gap: 1 }}>
-                <Button
-                  sx={{ flex: 1 }}
-                  variant="text"
-                  size="medium"
-                  disabled={!data || !canDownloadCurrentTemplate || downloadingHtml || downloadingImage}
-                  onClick={handleDownload}
-                  startIcon={downloadingHtml ? <Refresh sx={{ animation: 'spin 1s linear infinite' }} /> : <Download />}
-                >
-                  {downloadingHtml ? '准备中...' : '下载 HTML'}
-                </Button>
-                <Button
-                  sx={{ flex: 1 }}
-                  variant="contained"
-                  size="medium"
-                  disabled={!data || !canDownloadCurrentTemplate || downloadingImage || downloadingHtml}
-                  onClick={handleDownloadImage}
-                  startIcon={downloadingImage ? <Refresh sx={{ animation: 'spin 1s linear infinite' }} /> : <ImageIcon />}
-                >
-                  {downloadingImage ? '渲染中...' : `下载 ${globalSettings.exportFormat.toUpperCase()}`}
-                </Button>
-              </Box>
-            </Box>
-          </>
-        )}
-      </Box>
-
-      {/* 侧边栏切换按钮 - MD3 FAB style */}
-      <IconButton
-        onClick={() => setShowSidebar(!showSidebar)}
-        title={showSidebar ? '收起侧边栏' : '展开侧边栏'}
-        sx={{
-          position: 'absolute',
-          left: TEMPLATE_SELECTOR_WIDTH + (showSidebar ? SIDEBAR_WIDTH - 20 : -20),
-          top: 12,
-          zIndex: 1200,
-          width: 32,
-          height: 32,
-          bgcolor: md3Colors.surface.surfaceContainerHigh,
-          boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
-          transition: 'left 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-          '&:hover': {
-            bgcolor: md3Colors.surface.surfaceContainerHighest,
-          },
-        }}
-      >
-        <ChevronRight
-          sx={{
-            fontSize: 18,
-            color: md3Colors.primary.main,
-            transform: showSidebar ? 'rotate(180deg)' : 'rotate(0deg)',
-            transition: 'transform 0.3s',
-          }}
-        />
-      </IconButton>
-
-      {/* 预览区 - MD3 Surface Container */}
-      <Box
-        sx={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          bgcolor: md3Colors.surface.surfaceContainer,
-          position: 'relative',
-        }}
-      >
-        {/* 状态栏 - MD3 Top App Bar style */}
+        {/* 中部：当前模板与画布元信息 */}
         <Box
           sx={{
-            height: 64,
             display: 'flex',
             alignItems: 'center',
-            px: 3,
-            bgcolor: md3Colors.surface.surfaceContainerLow,
-            borderBottom: '1px solid',
-            borderColor: md3Colors.surface.outlineVariant,
+            gap: 1,
+            minWidth: 0,
+            ml: 0.5,
+            overflow: 'hidden',
           }}
         >
-          <Typography
-            variant="body2"
-            sx={{ color: md3Colors.surface.onSurfaceVariant }}
+          <Box
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 0.5,
+              height: 28,
+              pl: 1.25,
+              pr: 0.5,
+              borderRadius: 1.5,
+              bgcolor: '#F5F6F7',
+              border: '1px solid #E5E7EB',
+              minWidth: 0,
+              maxWidth: 240,
+            }}
           >
-            画布 1920 × 1080
+            <Typography
+              variant="caption"
+              noWrap
+              sx={{
+                color: '#191919',
+                fontWeight: 500,
+                fontSize: 12,
+              }}
+            >
+              {templateDisplayName}
+            </Typography>
+            <Tooltip title={copiedTemplateId ? `已复制 ${templateId}` : `复制模板 ID (${templateId})`}>
+              <IconButton
+                size="small"
+                onClick={handleCopyTemplateId}
+                aria-label="复制模板 ID"
+                sx={{
+                  width: 22,
+                  height: 22,
+                  color: copiedTemplateId ? '#07C160' : '#606266',
+                }}
+              >
+                {copiedTemplateId ? (
+                  <Check sx={{ fontSize: 13 }} />
+                ) : (
+                  <ContentCopy sx={{ fontSize: 13 }} />
+                )}
+              </IconButton>
+            </Tooltip>
+          </Box>
+
+          <Typography
+            variant="caption"
+            sx={{
+              color: '#606266',
+              fontSize: 12,
+              whiteSpace: 'nowrap',
+              display: { xs: 'none', lg: 'block' },
+            }}
+          >
+            1920 x 1080
           </Typography>
+
           <Chip
             label={`${Math.round(scale * 100)}%`}
             size="small"
             sx={{
-              ml: 1.5,
               height: 24,
-              fontSize: '0.75rem',
-              bgcolor: md3Colors.surface.surfaceContainerHigh,
+              fontSize: 12,
+              bgcolor: '#F2F3F5',
+              color: '#606266',
+              fontWeight: 500,
             }}
           />
+
           {data && (
             <Chip
-              icon={<CheckCircle sx={{ fontSize: 14 }} />}
-              label="已生成"
+              icon={<CheckCircle sx={{ fontSize: 14, color: '#07C160 !important' }} />}
+              label="已就绪"
               size="small"
-              color="success"
-              variant="outlined"
-              sx={{ ml: 1.5, height: 28 }}
+              sx={{
+                height: 24,
+                fontSize: 12,
+                bgcolor: '#E7F8EE',
+                color: '#04783A',
+                fontWeight: 500,
+                '&:hover': {
+                  bgcolor: '#E7F8EE',
+                },
+              }}
             />
           )}
-          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Tooltip
-              title={
-                backendLlmConfig?.apiKeyConfigured
-                  ? 'API 密钥 已配置，点击可更换或修改'
-                  : 'API 密钥 未配置，点击填写'
+        </Box>
+
+        {/* 右侧：密钥配置、全局设置与导出操作 */}
+        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+          <Tooltip
+            title={
+              backendLlmConfig?.apiKeyConfigured
+                ? 'API 密钥 已配置，点击可更换或修改'
+                : 'API 密钥 未配置，点击填写'
+            }
+          >
+            <Chip
+              icon={
+                backendLlmConfig?.apiKeyConfigured ? (
+                  <Box
+                    component="span"
+                    sx={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: '50%',
+                      bgcolor: '#07C160',
+                      ml: '8px !important',
+                    }}
+                  />
+                ) : (
+                  <Key sx={{ fontSize: 14 }} />
+                )
               }
+              label={backendLlmConfig?.apiKeyConfigured ? 'API 密钥' : 'API 密钥 未配置'}
+              size="small"
+              variant="outlined"
+              color={backendLlmConfig?.apiKeyConfigured ? 'default' : 'warning'}
+              onClick={() => {
+                setApiKeyDialogNotice(null);
+                setShowApiKeyDialog(true);
+              }}
+              sx={{
+                height: 28,
+                fontSize: 12,
+                cursor: 'pointer',
+                borderColor: backendLlmConfig?.apiKeyConfigured ? '#DCDFE6' : undefined,
+              }}
+            />
+          </Tooltip>
+
+          <Tooltip title="全局设置 · Ctrl/Cmd+Enter 生成 · Shift+Alt+←/→ 切换模板 · Shift+Alt+↑/↓ 切换示例">
+            <IconButton
+              size="small"
+              onClick={() => setShowSettingsPanel(true)}
+              aria-label="全局设置"
+              sx={{
+                width: 30,
+                height: 30,
+                color: '#606266',
+              }}
             >
-              <Chip
-                icon={<Key sx={{ fontSize: 14 }} />}
-                label={backendLlmConfig?.apiKeyConfigured ? 'API 密钥' : 'API 密钥 未配置'}
-                size="small"
-                variant="outlined"
-                color={backendLlmConfig?.apiKeyConfigured ? 'default' : 'warning'}
-                onClick={() => {
-                  setApiKeyDialogNotice(null);
-                  setShowApiKeyDialog(true);
+              <Tune sx={{ fontSize: 18 }} />
+            </IconButton>
+          </Tooltip>
+
+          <Divider orientation="vertical" flexItem sx={{ my: 1.5, borderColor: '#E5E7EB' }} />
+
+          <Button
+            variant="outlined"
+            size="small"
+            disabled={!data || !canDownloadCurrentTemplate || downloadingHtml || downloadingImage}
+            onClick={handleDownload}
+            startIcon={
+              downloadingHtml ? (
+                <CircularProgress size={14} color="inherit" />
+              ) : (
+                <Download sx={{ fontSize: 16 }} />
+              )
+            }
+            sx={{
+              height: 30,
+              px: 1.5,
+              fontSize: 13,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {downloadingHtml ? '准备中...' : '下载 HTML'}
+          </Button>
+
+          <Button
+            variant="contained"
+            size="small"
+            disabled={!data || !canDownloadCurrentTemplate || downloadingImage || downloadingHtml}
+            onClick={handleDownloadImage}
+            startIcon={
+              downloadingImage ? (
+                <CircularProgress size={14} color="inherit" />
+              ) : (
+                <ImageIcon sx={{ fontSize: 16 }} />
+              )
+            }
+            sx={{
+              height: 30,
+              px: 1.75,
+              fontSize: 13,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {downloadingImage ? '渲染中...' : `下载 ${globalSettings.exportFormat.toUpperCase()}`}
+          </Button>
+        </Box>
+      </Box>
+
+      {/* 主工作区主体 */}
+      <Box
+        sx={{
+          flex: 1,
+          display: 'flex',
+          minHeight: 0,
+          overflow: 'hidden',
+        }}
+      >
+        {/* 左侧：可折叠主题选择器 */}
+        <Box
+          sx={{
+            width: showTemplatePanel ? TEMPLATE_PANEL_WIDTH : 0,
+            flexShrink: 0,
+            overflow: 'hidden',
+            display: 'flex',
+            transition: 'width 0.24s cubic-bezier(0.4, 0, 0.2, 1)',
+            '& > *': {
+              width: TEMPLATE_PANEL_WIDTH,
+              height: '100%',
+            },
+          }}
+        >
+          <TemplateSelector
+            currentTemplate={templateId}
+            onTemplateChange={setTemplateId}
+            hasData={!!data}
+            templates={templateSummaries}
+          />
+        </Box>
+
+        {/* 中部：创作编辑面板 */}
+        <Box
+          sx={{
+            width: showSidebar ? SIDEBAR_WIDTH : 0,
+            flexShrink: 0,
+            bgcolor: '#FFFFFF',
+            borderRight: showSidebar ? '1px solid #E5E7EB' : 'none',
+            display: 'flex',
+            flexDirection: 'column',
+            transition: 'width 0.24s cubic-bezier(0.4, 0, 0.2, 1)',
+            overflow: 'hidden',
+          }}
+        >
+          <Box
+            sx={{
+              width: SIDEBAR_WIDTH,
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              minHeight: 0,
+            }}
+          >
+            {/* 顶部编辑模式切换 Tabs */}
+            <Box sx={{ borderBottom: '1px solid #E5E7EB', px: 1 }}>
+              <Tabs
+                value={editorTab}
+                onChange={(_, nextTab: 'input' | 'markdown') => setEditorTab(nextTab)}
+                variant="fullWidth"
+                aria-label="内容编辑切换"
+              >
+                <Tab value="input" label="输入原文" />
+                <Tab
+                  value="markdown"
+                  label={
+                    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+                      <span>编辑内容</span>
+                      {generatedText.trim().length > 0 && (
+                        <Box
+                          component="span"
+                          sx={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: '50%',
+                            bgcolor: '#07C160',
+                          }}
+                        />
+                      )}
+                    </Box>
+                  }
+                />
+              </Tabs>
+            </Box>
+
+            {/* 编辑主区域 */}
+            <Box
+              sx={{
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                p: 2,
+                gap: 1,
+                minHeight: 0,
+                overflow: 'hidden',
+              }}
+            >
+              {editorTab === 'input' ? (
+                <>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Typography variant="caption" sx={{ color: '#606266' }}>
+                      粘贴新闻或要点，AI 自动提炼为多卡摘要
+                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                      <Button
+                        size="small"
+                        variant="text"
+                        onClick={() => {
+                          setInputText(EXAMPLE_TEXT);
+                          setSelectedMockIndex(null);
+                        }}
+                        sx={{ minWidth: 'auto', px: 1, py: 0.25, minHeight: 24, fontSize: 12 }}
+                      >
+                        填入示例
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="text"
+                        onClick={() => setInputText('')}
+                        disabled={!inputText}
+                        sx={{
+                          minWidth: 'auto',
+                          px: 1,
+                          py: 0.25,
+                          minHeight: 24,
+                          fontSize: 12,
+                          color: '#606266',
+                        }}
+                      >
+                        清空
+                      </Button>
+                    </Box>
+                  </Box>
+                  <TextField
+                    multiline
+                    fullWidth
+                    placeholder="在此粘贴新闻、文章或要点文本，点击下方按钮由 AI 自动提炼为卡片..."
+                    value={inputText}
+                    onChange={e => setInputText(e.target.value)}
+                    sx={{
+                      flex: 1,
+                      '& .MuiInputBase-root': {
+                        height: '100%',
+                        fontSize: 13,
+                        lineHeight: 1.6,
+                        alignItems: 'flex-start',
+                        bgcolor: '#FFFFFF',
+                        p: 0,
+                      },
+                      '& .MuiInputBase-input': {
+                        height: '100% !important',
+                        overflow: 'auto !important',
+                        resize: 'none',
+                        p: 1.5,
+                        boxSizing: 'border-box',
+                      },
+                    }}
+                    inputProps={{
+                      style: { overflow: 'auto' },
+                    }}
+                  />
+                </>
+              ) : (
+                <>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                    <Typography variant="caption" sx={{ color: '#606266' }}>
+                      可直接微调结构化 Markdown 内容
+                    </Typography>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<PlayArrow sx={{ fontSize: 15 }} />}
+                      onClick={handleApply}
+                      disabled={!generatedText.trim()}
+                      sx={{
+                        height: 26,
+                        minHeight: 26,
+                        px: 1.25,
+                        fontSize: 12,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      应用修改
+                    </Button>
+                  </Box>
+                  <TextField
+                    multiline
+                    fullWidth
+                    placeholder="结构化 Markdown 内容将显示在这里..."
+                    value={generatedText}
+                    onChange={e => setGeneratedText(e.target.value)}
+                    sx={{
+                      flex: 1,
+                      '& .MuiInputBase-root': {
+                        height: '100%',
+                        fontSize: 12,
+                        lineHeight: 1.55,
+                        alignItems: 'flex-start',
+                        bgcolor: '#FAFAFB',
+                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                        p: 0,
+                      },
+                      '& .MuiInputBase-input': {
+                        height: '100% !important',
+                        overflow: 'auto !important',
+                        resize: 'none',
+                        p: 1.5,
+                        boxSizing: 'border-box',
+                      },
+                    }}
+                    inputProps={{
+                      style: { overflow: 'auto' },
+                    }}
+                  />
+                </>
+              )}
+            </Box>
+
+            {/* 快捷示例卡片栏 */}
+            <Box
+              sx={{
+                px: 2,
+                py: 1.25,
+                borderTop: '1px solid #E5E7EB',
+                bgcolor: '#FAFAFB',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                flexWrap: 'wrap',
+              }}
+            >
+              <Typography
+                variant="caption"
+                sx={{
+                  fontWeight: 500,
+                  color: '#606266',
+                  whiteSpace: 'nowrap',
                 }}
-                sx={{ height: 28, fontSize: '0.75rem', cursor: 'pointer' }}
-              />
-            </Tooltip>
-            <Tooltip title="全局设置 · Ctrl/Cmd+Enter 生成 · Shift+Alt+←/→ 切换模板 · Shift+Alt+↑/↓ 切换示例">
-              <IconButton
-                size="small"
-                onClick={() => setShowSettingsPanel(true)}
-                sx={{ width: 28, height: 28 }}
               >
-                <Tune sx={{ fontSize: 16 }} />
-              </IconButton>
-            </Tooltip>
-            <Typography
-              variant="body2"
-              sx={{ color: md3Colors.surface.onSurfaceVariant }}
+                示例卡片
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap', flex: 1 }}>
+                {MOCK_SCENARIOS.map((item, index) => {
+                  const isSelected = selectedMockIndex === index;
+                  return (
+                    <Tooltip key={index} title={`${item.cards.length} 张卡片示例`}>
+                      <Box
+                        component="button"
+                        type="button"
+                        onClick={() => handleSelectMock(index)}
+                        sx={{
+                          width: 26,
+                          height: 24,
+                          borderRadius: 1,
+                          border: '1px solid',
+                          borderColor: isSelected ? '#07C160' : '#DCDFE6',
+                          bgcolor: isSelected ? '#E7F8EE' : '#FFFFFF',
+                          color: isSelected ? '#04783A' : '#606266',
+                          fontSize: 12,
+                          fontWeight: isSelected ? 600 : 500,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          p: 0,
+                          fontFamily: 'inherit',
+                          transition: 'all 0.15s',
+                          '&:hover': {
+                            borderColor: '#07C160',
+                            color: '#04783A',
+                            bgcolor: '#E7F8EE',
+                          },
+                        }}
+                      >
+                        {index + 1}
+                      </Box>
+                    </Tooltip>
+                  );
+                })}
+              </Box>
+            </Box>
+
+            {/* 底部固定生成操作栏 */}
+            <Box
+              sx={{
+                p: 2,
+                pt: 1.5,
+                borderTop: '1px solid #E5E7EB',
+                bgcolor: '#FFFFFF',
+              }}
             >
-              {templateDisplayName}
-            </Typography>
-            <Tooltip title="复制模板 ID">
-              <IconButton
-                size="small"
-                onClick={() => navigator.clipboard.writeText(templateId)}
-                sx={{ width: 28, height: 28 }}
+              <Button
+                fullWidth
+                variant="contained"
+                size="medium"
+                onClick={handleGenerate}
+                disabled={loading || !inputText.trim()}
+                startIcon={
+                  loading ? (
+                    <CircularProgress size={16} color="inherit" />
+                  ) : (
+                    <AutoAwesome sx={{ fontSize: 18 }} />
+                  )
+                }
+                sx={{
+                  height: 38,
+                  fontWeight: 500,
+                  fontSize: 14,
+                }}
               >
-                <ContentCopy sx={{ fontSize: 14 }} />
-              </IconButton>
-            </Tooltip>
+                {loading ? '正在生成卡片...' : 'AI 生成卡片'}
+              </Button>
+            </Box>
           </Box>
         </Box>
 
-        {/* Canvas Container */}
+        {/* 右侧：画布预览舞台 */}
         <Box
           ref={containerRef}
           sx={{
             flex: 1,
+            minWidth: 0,
+            bgcolor: '#F5F6F7',
+            backgroundImage: 'radial-gradient(#D5D9E0 1px, transparent 1px)',
+            backgroundSize: '20px 20px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            overflow: 'auto',
             p: 3,
+            overflow: 'hidden',
           }}
         >
-            <Paper
-              elevation={0}
-              sx={{
-                position: 'relative',
-                width: 1920 * scale,
-                height: 1080 * scale,
-                borderRadius: 0,
-                overflow: 'hidden',
-                border: '1px solid',
-                borderColor: md3Colors.surface.outlineVariant,
-                bgcolor: md3Colors.surface.surfaceContainerLowest,
-              }}
-            >
-              {templateLoadError && !templateLoading ? (
-                <Box
-                  sx={{
-                    width: '100%',
-                    height: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: md3Colors.surface.onSurfaceVariant,
-                    flexDirection: 'column',
-                    gap: 1,
-                    px: 3,
-                    textAlign: 'center',
-                  }}
-                >
-                  <Typography variant="caption" color="error">
-                    {`模板加载失败：${templateLoadError}`}
-                  </Typography>
-                </Box>
-              ) : currentTemplate ? (
-                <>
-                  <Canvas
-                    data={data}
-                    template={currentTemplate}
-                    scale={scale}
-                    bottomReservedPx={globalSettings.bottomReservedPx}
-                  />
-                  {templateLoading && (
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        top: 12,
-                        right: 12,
-                        zIndex: 10,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        px: 1.5,
-                        py: 0.75,
-                        borderRadius: 999,
-                        bgcolor: 'rgba(255, 255, 255, 0.9)',
-                        color: md3Colors.surface.onSurfaceVariant,
-                        border: '1px solid',
-                        borderColor: md3Colors.surface.outlineVariant,
-                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
-                        pointerEvents: 'none',
-                      }}
-                    >
-                      <CircularProgress size={14} />
-                      <Typography variant="caption">正在切换模板...</Typography>
-                    </Box>
-                  )}
-                </>
-              ) : (
-                <Box
-                  sx={{
-                    width: '100%',
-                    height: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: md3Colors.surface.onSurfaceVariant,
-                    flexDirection: 'column',
-                    gap: 1,
-                  }}
-                >
-                  <CircularProgress size={22} />
-                  <Typography variant="caption">正在加载模板...</Typography>
-                </Box>
-              )}
-            </Paper>
+          <Paper
+            elevation={0}
+            sx={{
+              position: 'relative',
+              width: 1920 * scale,
+              height: 1080 * scale,
+              borderRadius: 0,
+              overflow: 'hidden',
+              border: '1px solid #E5E7EB',
+              boxShadow: '0 8px 30px rgba(0, 0, 0, 0.08)',
+              bgcolor: md3Colors.surface.surfaceContainerLowest,
+            }}
+          >
+            {templateLoadError && !templateLoading ? (
+              <Box
+                sx={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: md3Colors.surface.onSurfaceVariant,
+                  flexDirection: 'column',
+                  gap: 1,
+                  px: 3,
+                  textAlign: 'center',
+                }}
+              >
+                <Typography variant="caption" color="error">
+                  {`模板加载失败：${templateLoadError}`}
+                </Typography>
+              </Box>
+            ) : currentTemplate ? (
+              <>
+                <Canvas
+                  data={data}
+                  template={currentTemplate}
+                  scale={scale}
+                  bottomReservedPx={globalSettings.bottomReservedPx}
+                />
+                {templateLoading && (
+                  <Box
+                    sx={{
+                      position: 'absolute',
+                      top: 12,
+                      right: 12,
+                      zIndex: 10,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 1,
+                      px: 1.5,
+                      py: 0.75,
+                      borderRadius: 999,
+                      bgcolor: 'rgba(255, 255, 255, 0.92)',
+                      color: md3Colors.surface.onSurfaceVariant,
+                      border: '1px solid #E5E7EB',
+                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <CircularProgress size={14} />
+                    <Typography variant="caption">正在切换模板...</Typography>
+                  </Box>
+                )}
+              </>
+            ) : (
+              <Box
+                sx={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: md3Colors.surface.onSurfaceVariant,
+                  flexDirection: 'column',
+                  gap: 1,
+                }}
+              >
+                <CircularProgress size={22} />
+                <Typography variant="caption">正在加载模板...</Typography>
+              </Box>
+            )}
+          </Paper>
         </Box>
       </Box>
 
