@@ -9,6 +9,7 @@
 
 | 任务编号 | 方案文档 | 涉及模块 | 核心交付目标 | 状态 |
 | :--- | :--- | :--- | :--- | :--- |
+| **Task 002** | [`002-wechat-green-workbench-ui.md`](002-wechat-green-workbench-ui.md) | src/theme/md3-theme.ts、src/App.tsx、src/components/TemplateSelector.tsx、src/components/GlobalSettingsDrawer.tsx、src/components/ApiKeyDialog.tsx、app/layout.tsx | **交付目标 1（微信绿设计系统落地）**：在 `src/theme/md3-theme.ts` 中重塑全套主题 Token 与 MUI v7 组件样式为 **微信绿色工作台风格**（微信绿 `#07C160`、纯白容器 `#FFFFFF`、清爽浅灰舞台 `#F5F6F7`、1px 极细分割线 `#E5E7EB`、6px 利落圆角、白底描边输入框与微信绿 Switch），同时 100% 保留 `MuiCssBaseline` 中供 174 套模板使用的全局布局/字号兜底类。 | 待评审 (Ready for Review) |
 
 ---
 
