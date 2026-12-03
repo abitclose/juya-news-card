@@ -2,10 +2,10 @@
 
 > **任务编号**：`docs/tasks/003-mobile-multi-card-export-and-number-icons.md`  
 > **所属专题**：无（独立任务）  
-> **任务状态**：`待评审 (Ready for Review)`  
+> **任务状态**：`已完成 (Completed)`  
 > **涉及模块**：`src/utils/canvas-presets.ts`、`src/utils/zip-builder.ts`、`src/components/Canvas.tsx`、`src/App.tsx`、`src/utils/export-preview-image.ts`、`src/utils/export-preview-html.ts`、`src/utils/export-render-api-image.ts`、`src/utils/template.ts`、`src/templates/ssr-runtime.ts`、`server/ssr-helper.tsx`、`server/next-runtime.ts`、`tests/`  
 > **初始基线**：Commit `3cbb92d`  
-> **交付基线**：待锁定（实施完成且验证全绿后由 `./task finish 003` 自动写入）  
+> **交付基线**：Commit `9211d0c8` (2026-12-03)  
 > **创建时间**：2026-12-03  
 > **负责人 / Agent**：Antigravity  
 
