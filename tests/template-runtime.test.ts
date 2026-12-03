@@ -4,6 +4,7 @@ import test from 'node:test';
 import mockData from './mock-data.json';
 import { generateDownloadableHtml } from '../src/utils/template';
 import { DEFAULT_TEMPLATE as catalogDefault, THEME_CATEGORIES } from '../src/templates/catalog';
+import { loadTemplateConfig } from '../src/templates/client-registry';
 import { DEFAULT_TEMPLATE as indexDefault } from '../src/templates/index';
 import { ensureTemplateResolverRegistered } from '../src/templates/runtime-resolver';
 import { generateTemplateHtml } from '../src/templates/ssr-runtime';
@@ -64,4 +65,42 @@ test('shared theme categories are available to scripts and UI', () => {
   for (const category of THEME_CATEGORIES) {
     assert.ok(Array.isArray(category.themeIds));
   }
+});
+
+test('client-registry does not statically import templates/index', () => {
+  const clientRegistrySource = fs.readFileSync(
+    new URL('../src/templates/client-registry.ts', import.meta.url),
+    'utf8'
+  );
+  assert.doesNotMatch(clientRegistrySource, /from\s+['"]\.\/index['"]/);
+  assert.match(clientRegistrySource, /from\s+['"]\.\/client-loaders['"]/);
+});
+
+test('loadTemplateConfig lazily loads default and special-filename templates with caching', async () => {
+  const targetIds = [
+    catalogDefault,
+    'render3D',
+    'vector3D',
+    'lowPoly3D',
+    'claySoft3D',
+    'springFestivalStyle',
+  ];
+
+  for (const id of targetIds) {
+    const config = await loadTemplateConfig(id);
+    assert.equal(config.id, id);
+    assert.equal(typeof config.render, 'function');
+  }
+
+  const firstPromise = loadTemplateConfig('claudeStyle');
+  const secondPromise = loadTemplateConfig('claudeStyle');
+  assert.strictEqual(firstPromise, secondPromise);
+
+  const [firstConfig, secondConfig] = await Promise.all([firstPromise, secondPromise]);
+  assert.strictEqual(firstConfig, secondConfig);
+
+  await assert.rejects(
+    () => loadTemplateConfig('__missing_template__'),
+    /未知模板 ID/
+  );
 });
