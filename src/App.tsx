@@ -63,6 +63,7 @@ import {
   CANVAS_PRESET_LIST,
   CANVAS_ZOOM_PRESETS,
   DEFAULT_CANVAS_PRESET_ID,
+  DEFAULT_MOBILE_FRAME_MODE,
   DEFAULT_MOBILE_ZOOM_PRESET,
   DEFAULT_PC_ZOOM_PRESET,
   type CanvasPresetId,
@@ -70,6 +71,7 @@ import {
   type CardRenderOptions,
   type GalleryColumnsMode,
   type IconDisplayMode,
+  type MobileFrameMode,
   formatPageBadgeText,
   sanitizeExportFilenameSegment,
 } from './utils/canvas-presets';
@@ -91,6 +93,10 @@ const GALLERY_COLUMN_OPTIONS: ReadonlyArray<{ value: GalleryColumnsMode; label: 
   { value: 2, label: '2' },
   { value: 3, label: '3' },
 ];
+const MOBILE_FRAME_MODE_OPTIONS: ReadonlyArray<{ value: MobileFrameMode; label: string }> = [
+  { value: 'full-bleed', label: '满屏' },
+  { value: 'framed', label: '微边' },
+];
 const MOCK_SCENARIOS = mockData as GeneratedContent[];
 const EXAMPLE_TEXT = `DeepSeek-V3 是一款拥有 6710 亿参数的混合专家（MoE）语言模型，每 token 激活参数为 370 亿。它在高达 14.8 万亿 token 的数据集上进行了训练。在训练过程中，采用多头潜在注意力机制（MLA）来提高推理效率，并利用 DeepSeekMoE 架构进行具有辅助无损负载均衡的训练。
 DeepSeek-V3 在多个基准测试中表现出色，性能与某些顶尖的闭源模型相当。在数学代码、长文本处理等领域有显著优势。
@@ -110,8 +116,9 @@ const App: React.FC = () => {
   );
   const [canvasPresetId, setCanvasPresetId] = useState<CanvasPresetId>(DEFAULT_CANVAS_PRESET_ID);
   const [iconMode, setIconMode] = useState<IconDisplayMode>('icon');
+  const [mobileFrameMode, setMobileFrameMode] = useState<MobileFrameMode>(DEFAULT_MOBILE_FRAME_MODE);
   const [galleryColumns, setGalleryColumns] = useState<GalleryColumnsMode>('auto');
-  const [showMainTitle, setShowMainTitle] = useState(true);
+  const [showMainTitle, setShowMainTitle] = useState(false);
   const [showPageBadge, setShowPageBadge] = useState(true);
   const [zoomPreset, setZoomPreset] = useState<CanvasZoomPreset>(DEFAULT_PC_ZOOM_PRESET);
   const [stageSize, setStageSize] = useState({ width: 1200, height: 800 });
@@ -552,6 +559,7 @@ const App: React.FC = () => {
         const slideOptions: CardRenderOptions = {
           presetId: canvasPresetId,
           iconMode,
+          mobileFrameMode,
           showMainTitle,
           showPageBadge,
           cardNumberStart: i + 1,
@@ -616,6 +624,7 @@ const App: React.FC = () => {
         const slideOptions: CardRenderOptions = {
           presetId: canvasPresetId,
           iconMode,
+          mobileFrameMode,
           showMainTitle,
           showPageBadge,
           cardNumberStart: i + 1,
@@ -666,6 +675,7 @@ const App: React.FC = () => {
         const slideOptions: CardRenderOptions = {
           presetId: canvasPresetId,
           iconMode,
+          mobileFrameMode,
           showMainTitle,
           showPageBadge,
           cardNumberStart: slideIndex + 1,
@@ -691,6 +701,7 @@ const App: React.FC = () => {
       currentTemplate,
       data,
       iconMode,
+      mobileFrameMode,
       renderSlideImageBlob,
       showMainTitle,
       showPageBadge,
@@ -1528,6 +1539,57 @@ const App: React.FC = () => {
                 </Box>
 
                 <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+                  <Typography variant="caption" sx={{ color: '#606266', fontSize: 12, whiteSpace: 'nowrap' }}>
+                    边距
+                  </Typography>
+                  <Box
+                    sx={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 0.5,
+                      p: 0.25,
+                      borderRadius: 1.5,
+                      bgcolor: '#F5F6F7',
+                      border: '1px solid #E5E7EB',
+                    }}
+                  >
+                    {MOBILE_FRAME_MODE_OPTIONS.map(option => {
+                      const isActive = option.value === mobileFrameMode;
+                      return (
+                        <Box
+                          key={option.value}
+                          component="button"
+                          type="button"
+                          onClick={() => setMobileFrameMode(option.value)}
+                          sx={{
+                            height: 26,
+                            minWidth: 32,
+                            px: 1,
+                            borderRadius: 1,
+                            border: '1px solid',
+                            borderColor: isActive ? '#07C160' : 'transparent',
+                            bgcolor: isActive ? '#E7F8EE' : 'transparent',
+                            color: isActive ? '#04783A' : '#606266',
+                            fontSize: 12,
+                            fontWeight: isActive ? 600 : 500,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                            fontFamily: 'inherit',
+                            transition: 'all 0.15s',
+                            '&:hover': {
+                              color: '#04783A',
+                              bgcolor: isActive ? '#E7F8EE' : '#FFFFFF',
+                            },
+                          }}
+                        >
+                          {option.label}
+                        </Box>
+                      );
+                    })}
+                  </Box>
+                </Box>
+
+                <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
                   <Box
                     component="button"
                     type="button"
@@ -1861,6 +1923,7 @@ const App: React.FC = () => {
                       const slideOptions: CardRenderOptions = {
                         presetId: canvasPresetId,
                         iconMode,
+                        mobileFrameMode,
                         showMainTitle,
                         showPageBadge,
                         cardNumberStart: idx + 1,
