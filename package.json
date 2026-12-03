@@ -32,7 +32,8 @@
     "review-pack": "node --import tsx scripts/generate-review-pack.ts",
     "portable": "node scripts/build-portable.mjs",
     "portable:zip": "node scripts/zip-portable.mjs",
-    "portable:all": "npm run build && node scripts/build-portable.mjs && node scripts/zip-portable.mjs"
+    "portable:all": "npm run build && node scripts/build-portable.mjs && node scripts/zip-portable.mjs",
+    "task": "node scripts/task-cli.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
